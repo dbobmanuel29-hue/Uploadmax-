@@ -33,16 +33,72 @@ function PasswordField({ id, label, value, onChange, placeholder = "Enter your p
 
 function GoogleButton({ onGoogle, disabled }: { onGoogle: () => void; disabled: boolean }) { return <button type="button" disabled={disabled} className="btn btn-outline !min-h-[44px] w-full" onClick={onGoogle}><span className="font-display text-[17px] font-extrabold text-[#4285f4]">G</span> Continue with Google</button>; }
 
+function AcceptWorkspaceInvitePage() {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [user, setUser] = useState<import("firebase/auth").User | null>(null);
+  const [token, setToken] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    setToken(new URLSearchParams(window.location.search).get("token") || "");
+    return onAuthStateChanged(getFirebaseAuth(), current => {
+      setUser(current);
+      setLoading(false);
+    });
+  }, []);
+
+  async function accept() {
+    if (!user || !token) return;
+    setBusy(true); setError("");
+    try {
+      await user.reload();
+      if (!user.emailVerified) {
+        throw new Error("Verify your email first. Open the verification email, then return to this invitation link.");
+      }
+      const response = await fetch("/api/workspace-invitations/accept", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken(true)}` },
+        body: JSON.stringify({ token }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "This invitation could not be accepted.");
+      toast("You're on the team", "Your workspace access is now active.", "success");
+      router.replace("/app");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not accept this invitation.");
+    } finally { setBusy(false); }
+  }
+
+  async function resendVerification() {
+    if (!user) return;
+    setBusy(true); setError("");
+    try {
+      await sendEmailVerification(user);
+      toast("Verification email sent", "Verify your email, then return to this invitation link.", "success");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not send a verification email.");
+    } finally { setBusy(false); }
+  }
+
+  const redirect = `/auth/accept-invite?token=${encodeURIComponent(token)}`;
+  return <div className="auth-layout"><aside className="auth-art"><Brand/><div className="auth-art-content"><span className="text-[11px] font-extrabold tracking-[.14em] text-[#b9d7bd]">POSTMAX WORKSPACES</span><h2 className="mt-5">Better work happens together.</h2><p>Join your team and keep your content workflow connected.</p></div></aside><main className="auth-form-side"><div className="auth-form-card"><div className="eyebrow">TEAM INVITATION</div><h1 className="mt-4">You’re invited.</h1><p className="auth-intro">Accept your secure PostMax workspace invitation.</p>
+    {loading ? <p className="mt-8 text-[12px] text-muted">Checking your sign-in…</p> : !token ? <p role="alert" className="auth-error mt-6">This invitation link is missing its secure token. Ask the workspace owner for a new invitation.</p> : !user ? <div className="mt-8"><p className="rounded-xl border border-border bg-[var(--surface-alt)] p-4 text-[12px] leading-relaxed text-muted">Sign in using the exact email address this invitation was sent to. If you do not have an account yet, create one first, verify your email, and then reopen this link.</p><Link className="btn btn-primary mt-5 w-full" href={`/auth/sign-in?redirect=${encodeURIComponent(redirect)}`}>Sign in to accept <ArrowRight size={15}/></Link><Link className="btn btn-outline mt-3 w-full" href={`/auth/sign-up?redirect=${encodeURIComponent(redirect)}`}>Create an account</Link></div> : <div className="mt-8"><div className="rounded-xl border border-border bg-[var(--surface-alt)] p-4"><b className="block text-[12px]">{user.email}</b><p className="mt-1 text-[10px] text-muted">{user.emailVerified ? "Email verified" : "Email verification required"}</p></div>{user.emailVerified ? <button type="button" className="btn btn-primary mt-5 w-full" disabled={busy} onClick={accept}>{busy ? "Accepting…" : "Accept invitation"} <ArrowRight size={15}/></button> : <button type="button" className="btn btn-primary mt-5 w-full" disabled={busy} onClick={resendVerification}>{busy ? "Sending…" : "Send verification email"} <Mail size={15}/></button>}</div>}
+    {error && <p role="alert" className="auth-error mt-4">{error}</p>}<div className="mt-8 border-t border-border pt-6 text-center"><Link href="/app" className="text-[11px] font-bold text-muted hover:text-brand">Return to PostMax</Link></div></div></main></div>;
+}
+
 export default function AuthPage({ step }: { step: AuthStep }) {
   const router = useRouter(); const { toast } = useToast();
   const [postAuthDestination, setPostAuthDestination] = useState("/app");
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get("redirect") || "";
-    if (requested.startsWith("/oauth/authorize?") && !requested.startsWith("//")) setPostAuthDestination(requested);
+    if ((requested.startsWith("/oauth/authorize?") || requested.startsWith("/auth/accept-invite?")) && !requested.startsWith("//")) setPostAuthDestination(requested);
   }, []);
   const [name, setName] = useState(""); const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [confirm, setConfirm] = useState(""); const [code, setCode] = useState("");
   const [terms, setTerms] = useState(false); const [remember, setRemember] = useState(true); const [loading, setLoading] = useState(false); const [success, setSuccess] = useState(false); const [error, setError] = useState("");
-  if (step === "onboarding") return <Onboarding/>;
+  if (step === "onboarding") return <Onboarding/>;\n  if (step === "accept-invite") return <AcceptWorkspaceInvitePage/>;
   const info = content[step];
   const isSignup = step === "sign-up" || step === "accept-invite";
   const isPasswordFlow = step === "sign-in" || step === "sign-up" || step === "reset-password" || step === "accept-invite";

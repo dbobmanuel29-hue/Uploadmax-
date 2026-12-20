@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { FieldPath, FieldValue, Timestamp } from "firebase-admin/firestore";
+import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { getAdminDb, isFirebaseAdminConfigured, verifyRequestUser } from "@/lib/firebase/admin";
 import { isWorkspaceRole } from "@/lib/firebase/workspaces";
 
@@ -24,28 +24,30 @@ export async function POST(request: Request) {
 
     const tokenHash = createHash("sha256").update(token).digest("hex");
     const db = getAdminDb();
-    // Invitation documents are keyed by the SHA-256 token hash. Query the
-    // collection-group document name directly instead of filtering a custom
-    // tokenHash field, which requires a manually-created collection-group index.
-    const matches = await db.collectionGroup("invitations").where(FieldPath.documentId(), "==", tokenHash).limit(1).get();
-    if (matches.empty) return Response.json({ error: "This invitation is invalid, expired or already used." }, { status: 404 });
-
-    const inviteRef = matches.docs[0].ref;
-    const workspaceRef = inviteRef.parent.parent;
-    if (!workspaceRef) return Response.json({ error: "The invitation is not linked to a workspace." }, { status: 400 });
-    const workspaceId = workspaceRef.id;
+    // Resolve the hashed token through a direct document lookup. Collection-group
+    // document-ID queries require a full document path and are not suitable here.
+    const tokenRef = db.collection("workspaceInvitationTokens").doc(tokenHash);
+    const tokenSnapshot = await tokenRef.get();
+    if (!tokenSnapshot.exists || tokenSnapshot.data()?.status !== "pending") {
+      return Response.json({ error: "This invitation is invalid, expired or already used. Ask the workspace owner for a fresh link." }, { status: 404 });
+    }
+    const workspaceId = tokenSnapshot.data()?.workspaceId;
+    if (typeof workspaceId !== "string" || !workspaceId) return Response.json({ error: "The invitation is not linked to a workspace." }, { status: 400 });
+    const workspaceRef = db.collection("workspaces").doc(workspaceId);
+    const inviteRef = workspaceRef.collection("invitations").doc(tokenHash);
     const memberRef = workspaceRef.collection("members").doc(user.uid);
     const profileRef = db.collection("users").doc(user.uid);
     const membershipRef = profileRef.collection("workspaceMemberships").doc(workspaceId);
 
     await db.runTransaction(async transaction => {
-      const [inviteSnapshot, workspaceSnapshot, memberSnapshot, profileSnapshot] = await Promise.all([
+      const [tokenState, inviteSnapshot, workspaceSnapshot, memberSnapshot, profileSnapshot] = await Promise.all([
+        transaction.get(tokenRef),
         transaction.get(inviteRef),
         transaction.get(workspaceRef),
         transaction.get(memberRef),
         transaction.get(profileRef),
       ]);
-      if (!inviteSnapshot.exists || !workspaceSnapshot.exists) throw new Error("This invitation is no longer available.");
+      if (!tokenState.exists || tokenState.data()?.status !== "pending" || !inviteSnapshot.exists || !workspaceSnapshot.exists) throw new Error("This invitation is no longer available.");
       const invite = inviteSnapshot.data() || {};
       const expiry = invite.expiresAt as Timestamp | undefined;
       if (invite.status !== "pending" || !expiry || expiry.toMillis() <= Date.now()) {
@@ -87,6 +89,7 @@ export async function POST(request: Request) {
           createdAt: FieldValue.serverTimestamp(),
         }),
       }, { merge: true });
+      transaction.update(tokenRef, { status: "accepted", acceptedBy: user.uid, acceptedAt: FieldValue.serverTimestamp() });
       transaction.update(inviteRef, {
         status: "accepted",
         acceptedBy: user.uid,

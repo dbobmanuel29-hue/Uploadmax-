@@ -91,3 +91,66 @@ export async function POST(request: Request) {
     return Response.json({ error: message }, { status: message === "Authentication required." ? 401 : 400 });
   }
 }
+
+
+export async function DELETE(request: Request) {
+  if (!isFirebaseAdminConfigured()) return Response.json({ error: "Firebase server credentials are not configured." }, { status: 503 });
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+  const apiKey = process.env.CLOUDINARY_API_KEY;
+  const apiSecret = process.env.CLOUDINARY_API_SECRET;
+  if (!cloudName || !apiKey || !apiSecret) return Response.json({ error: "Cloudinary server credentials are not configured." }, { status: 503 });
+
+  try {
+    const user = await verifyRequestUser(request);
+    const body = await request.json().catch(() => ({}));
+    const ids = Array.isArray(body.ids) ? [...new Set(body.ids.filter((id: unknown): id is string => typeof id === "string" && /^[a-f0-9]{64}$/.test(id)))].slice(0, 25) : [];
+    if (!ids.length) return Response.json({ error: "Select at least one valid media file." }, { status: 400 });
+
+    const results: { id: string; ok: boolean; error?: string }[] = [];
+    for (const id of ids) {
+      const ref = mediaCollection(user.uid).doc(id);
+      const snapshot = await ref.get();
+      if (!snapshot.exists) {
+        results.push({ id, ok: false, error: "Media record not found." });
+        continue;
+      }
+      const asset = snapshot.data() || {};
+      const publicId = typeof asset.publicId === "string" ? asset.publicId : "";
+      const resourceType = asset.resourceType === "video" ? "video" : asset.resourceType === "image" ? "image" : "";
+      if (!resourceType || !publicId.startsWith(`postmax/${user.uid}/`)) {
+        results.push({ id, ok: false, error: "This media item cannot be verified as belonging to your account." });
+        continue;
+      }
+
+      const timestamp = Math.floor(Date.now() / 1000);
+      const params = { invalidate: "true", public_id: publicId, timestamp: String(timestamp) };
+      const toSign = Object.keys(params).sort().map(key => `${key}=${params[key as keyof typeof params]}`).join("&");
+      const signature = createHash("sha1").update(toSign + apiSecret).digest("hex");
+      try {
+        const cloudinaryResponse = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/destroy`, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ ...params, api_key: apiKey, signature }),
+          cache: "no-store",
+        });
+        const cloudinaryResult = await cloudinaryResponse.json().catch(() => ({}));
+        if (!cloudinaryResponse.ok || !["ok", "not found"].includes(String(cloudinaryResult.result || "").toLowerCase())) {
+          throw new Error(typeof cloudinaryResult.error?.message === "string" ? cloudinaryResult.error.message : "Cloudinary could not delete this asset.");
+        }
+        await ref.delete();
+        results.push({ id, ok: true });
+      } catch (error) {
+        results.push({ id, ok: false, error: error instanceof Error ? error.message : "Cloudinary deletion failed." });
+      }
+    }
+
+    const deleted = results.filter(item => item.ok).length;
+    return Response.json({ ok: deleted === results.length, deleted, failed: results.length - deleted, results }, {
+      status: deleted === results.length ? 200 : deleted > 0 ? 207 : 502,
+      headers: { "Cache-Control": "no-store" },
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unable to delete media.";
+    return Response.json({ error: message }, { status: message === "Authentication required." ? 401 : 400 });
+  }
+}

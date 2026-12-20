@@ -4,6 +4,18 @@ import { getAdminDb, isFirebaseAdminConfigured, verifyRequestUser } from "@/lib/
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+export async function GET(request: Request) {
+  if (!isFirebaseAdminConfigured()) return Response.json({ error: "Firebase server credentials are not configured." }, { status: 503 });
+  try {
+    const user = await verifyRequestUser(request);
+    const snapshot = await getAdminDb().collection("users").doc(user.uid).get();
+    return Response.json({ ok: true, profile: snapshot.exists ? snapshot.data() : null });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unable to load profile.";
+    return Response.json({ error: message }, { status: 401 });
+  }
+}
+
 export async function POST(request: Request) {
   if (!isFirebaseAdminConfigured()) return Response.json({ error: "Firebase server credentials are not configured." }, { status: 503 });
   try {
@@ -16,13 +28,11 @@ export async function POST(request: Request) {
     await ref.set({
       uid: user.uid,
       email: user.email || null,
-      displayName,
+      displayName: displayName || user.name || "",
       photoURL: user.picture || null,
       emailVerified: user.email_verified === true,
       updatedAt: FieldValue.serverTimestamp(),
-      ...(existing.exists ? {} : { createdAt: FieldValue.serverTimestamp() }),
-      accountStatus: "active",
-      onboardingComplete: false,
+      ...(existing.exists ? {} : { createdAt: FieldValue.serverTimestamp(), accountStatus: "active", onboardingComplete: false }),
     }, { merge: true });
     return Response.json({ ok: true, uid: user.uid });
   } catch (error) {

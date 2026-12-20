@@ -12,9 +12,12 @@ import { Providers } from "@/components/providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://uploadmax.vercel.app"),
   title: { default: "PostMax — Make every post a better move", template: "%s | PostMax" },
   description: "The thoughtful workspace for planning, creating, and growing your social presence. Explore the PostMax frontend preview.",
   applicationName: "PostMax",
+  openGraph: { type: "website", siteName: "PostMax", title: "PostMax — Make every post a better move", description: "Plan content, organize original media and manage your social workflow from one thoughtful workspace.", url: "https://uploadmax.vercel.app" },
+  twitter: { card: "summary_large_image", title: "PostMax — Make every post a better move", description: "Plan content, organize original media and manage your social workflow from one thoughtful workspace." },
   robots: { index: true, follow: true },
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#153f37" };

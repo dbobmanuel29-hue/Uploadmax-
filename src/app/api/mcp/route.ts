@@ -18,7 +18,9 @@ async function authenticate(request: Request) {
     const key = await getAdminDb().collection("developerApiKeys").doc(hash).get();
     const data = key.data();
     if (!key.exists || !data?.active) return null;
-    return { uid: String(data.uid), scopes: (data.scopes || []) as string[] };
+    const app = await getAdminDb().collection("users").doc(String(data.uid)).collection("developerApps").doc(String(data.appId)).get();
+    if (!app.exists || app.data()?.status !== "active") return null;
+    return { uid: String(data.uid), appId: String(data.appId), scopes: (data.scopes || []) as string[] };
   }
   if (token.startsWith("pm_at_")) {
     const db = getAdminDb();
@@ -35,9 +37,22 @@ async function authenticate(request: Request) {
     const scopes = (data.scopes || []) as string[];
     const grantedScopes = (grant.data()?.scopes || []) as string[];
     if (scopes.some(scope => !grantedScopes.includes(scope))) return null;
-    return { uid: String(data.uid), scopes };
+    return { uid: String(data.uid), appId: String(data.clientId), scopes };
   }
   return null;
+}
+
+async function enforceRateLimit(uid: string, appId: string) {
+  const db = getAdminDb();
+  const bucket = Math.floor(Date.now() / 60000);
+  const ref = db.collection("developerRateLimits").doc(`${uid}_${appId}_${bucket}`);
+  return db.runTransaction(async transaction => {
+    const snapshot = await transaction.get(ref);
+    const count = Number(snapshot.data()?.count || 0);
+    if (count >= 120) return false;
+    transaction.set(ref, { uid, appId, bucket, count: count + 1, expiresAt: new Date((bucket + 2) * 60000), updatedAt: new Date() }, { merge: true });
+    return true;
+  });
 }
 
 export async function GET() {
@@ -56,10 +71,13 @@ export async function POST(request: Request) {
     const origin = new URL(request.url).origin;
     return NextResponse.json({ error: "A valid PostMax access token is required." }, { status: 401, headers: { "WWW-Authenticate": `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource"`, "Cache-Control": "no-store" } });
   }
+  if (!(await enforceRateLimit(auth.uid, auth.appId))) {
+    return NextResponse.json({ error: "PostMax developer API rate limit exceeded. Try again in one minute." }, { status: 429, headers: { "Retry-After": "60", "Cache-Control": "no-store" } });
+  }
   let body: { id?: unknown; method?: string; params?: Record<string, unknown> };
   try { body = await request.json(); } catch { return fail(null, -32700, "Invalid JSON."); }
   const id = body.id;
-  const method = body.method || "";
+  const method = body.method || "";\n  const startedAt = Date.now();
 
   if (method === "initialize") {
     return rpc(id, {
@@ -70,7 +88,10 @@ export async function POST(request: Request) {
     });
   }
   if (method === "notifications/initialized") return new NextResponse(null, { status: 202 });
-  if (method === "ping") return rpc(id, {});
+  if (method === "ping") {
+    await getAdminDb().collection("developerApiUsage").add({ uid: auth.uid, appId: auth.appId, endpoint: "/api/mcp", method, outcome: "success", durationMs: Date.now() - startedAt, createdAt: new Date() });
+    return rpc(id, {});
+  }
   if (method === "tools/list") {
     return rpc(id, { tools: [
       { name: "postmax_list_media", description: "List the authenticated user's recent media library items.", inputSchema: { type: "object", properties: { limit: { type: "integer", minimum: 1, maximum: 50, description: "Maximum number of items (default 20)." } } } },
@@ -101,5 +122,9 @@ export async function POST(request: Request) {
     }
     return fail(id, -32602, "Unknown tool.");
   }
+  await getAdminDb().collection("developerApiUsage").add({
+    uid: auth.uid, appId: auth.appId, endpoint: "/api/mcp", method,
+    outcome: "error", durationMs: Date.now() - startedAt, createdAt: new Date(),
+  });
   return fail(id, -32601, "Method not found.");
 }

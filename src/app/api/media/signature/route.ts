@@ -14,17 +14,13 @@ export async function POST(request: Request) {
   try {
     const user = await verifyRequestUser(request);
     const timestamp = Math.floor(Date.now() / 1000);
-    const folder = `postmax/${user.uid}`;
-    const publicId = folder + "/" + randomUUID();
+    const publicId = "postmax/" + user.uid + "/" + randomUUID();
     // Sign only upload parameters. No eager transformations are applied, so the
     // original uploaded asset remains the stored source file.
     const params: Record<string, string | number> = {
-      folder,
       public_id: publicId,
       overwrite: "false",
       timestamp,
-      unique_filename: "true",
-      use_filename: "true",
     };
     const toSign = Object.keys(params).sort().map(key => `${key}=${params[key]}`).join("&");
     const signature = createHash("sha1").update(toSign + apiSecret).digest("hex");
@@ -33,7 +29,6 @@ export async function POST(request: Request) {
       cloudName,
       apiKey,
       timestamp,
-      folder,
       publicId,
       signature,
       uploadUrl: `https://api.cloudinary.com/v1_1/${cloudName}/auto/upload`,

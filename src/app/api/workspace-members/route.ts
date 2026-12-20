@@ -59,8 +59,12 @@ export async function PATCH(request: Request) {
       .collection("workspaceMemberships").doc(workspaceId);
     await context.db.runTransaction(async transaction => {
       const fresh = await transaction.get(targetRef);
-      if (!fresh.exists || fresh.data()?.status !== "active" || fresh.data()?.role === "owner") {
+      const freshRole = fresh.data()?.role;
+      if (!fresh.exists || fresh.data()?.status !== "active" || freshRole === "owner" || !isWorkspaceRole(freshRole)) {
         throw new Error("This member's role changed. Refresh and try again.");
+      }
+      if (context.role === "admin" && freshRole === "admin") {
+        throw new Error("Only the workspace owner can change administrator access.");
       }
       transaction.update(targetRef, { role: nextRole, updatedAt: FieldValue.serverTimestamp() });
       transaction.set(membershipRef, { role: nextRole, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
@@ -94,7 +98,9 @@ export async function DELETE(request: Request) {
       .collection("workspaceMemberships").doc(workspaceId);
     await context.db.runTransaction(async transaction => {
       const fresh = await transaction.get(targetRef);
-      if (!fresh.exists || fresh.data()?.role === "owner") throw new Error("This member cannot be removed.");
+      const freshRole = fresh.data()?.role;
+      if (!fresh.exists || freshRole === "owner" || !isWorkspaceRole(freshRole)) throw new Error("This member cannot be removed.");
+      if (context.role === "admin" && freshRole === "admin") throw new Error("Only the workspace owner can remove an administrator.");
       transaction.delete(targetRef);
       transaction.delete(membershipRef);
     });

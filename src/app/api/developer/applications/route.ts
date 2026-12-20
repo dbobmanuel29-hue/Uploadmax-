@@ -93,7 +93,10 @@ export async function POST(request: Request) {
       if (!app.exists || app.data()?.status !== "active") return jsonError("Application not found or inactive.", 404);
       const secret = `pm_live_${randomBytes(32).toString("base64url")}`;
       const hash = keyHash(secret);
-      const allowedScopes = new Set(["workspace:read", "media:read"]);\n      const requestedScopes = Array.isArray(body.scopes) ? body.scopes.filter((scope: unknown): scope is string => typeof scope === "string" && allowedScopes.has(scope)) : ["workspace:read", "media:read"];\n      const scopes = [...new Set(requestedScopes)];\n      if (!scopes.length) return jsonError("Choose at least one valid API permission.");
+      const allowedScopes = new Set(["workspace:read", "media:read"]);
+      const requestedScopes = Array.isArray(body.scopes) ? body.scopes.filter((scope: unknown): scope is string => typeof scope === "string" && allowedScopes.has(scope)) : ["workspace:read", "media:read"];
+      const scopes = [...new Set(requestedScopes)];
+      if (!scopes.length) return jsonError("Choose at least one valid API permission.");
       await db.collection("developerApiKeys").doc(hash).set({
         uid: user.uid, appId, label, prefix: secret.slice(0, 15), scopes, active: true,
         createdAt: FieldValue.serverTimestamp(),
@@ -142,7 +145,8 @@ export async function PATCH(request: Request) {
       const ref = db.collection("developerApiKeys").doc(keyId);
       const key = await ref.get();
       if (!key.exists || key.data()?.uid !== user.uid) return jsonError("API key not found.", 404);
-      await ref.update({ active: false, revokedAt: FieldValue.serverTimestamp() });\n      await db.collection("developerAuditLogs").add({ uid: user.uid, action: "api_key.revoked", targetId: keyId, createdAt: FieldValue.serverTimestamp() });
+      await ref.update({ active: false, revokedAt: FieldValue.serverTimestamp() });
+      await db.collection("developerAuditLogs").add({ uid: user.uid, action: "api_key.revoked", targetId: keyId, createdAt: FieldValue.serverTimestamp() });
       return NextResponse.json({ success: true });
     }
 

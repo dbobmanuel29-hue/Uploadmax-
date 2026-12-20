@@ -34,7 +34,9 @@ function PasswordField({ id, label, value, onChange, placeholder = "Enter your p
 function GoogleButton({ onGoogle, disabled }: { onGoogle: () => void; disabled: boolean }) { return <button type="button" disabled={disabled} className="btn btn-outline !min-h-[44px] w-full" onClick={onGoogle}><span className="font-display text-[17px] font-extrabold text-[#4285f4]">G</span> Continue with Google</button>; }
 
 export default function AuthPage({ step }: { step: AuthStep }) {
-  const router = useRouter(); const searchParams = useSearchParams(); const { toast } = useToast();\n  const requestedRedirect = searchParams.get("redirect") || "";\n  const postAuthDestination = requestedRedirect.startsWith("/oauth/authorize?") && !requestedRedirect.startsWith("//") ? requestedRedirect : "/app";
+  const router = useRouter(); const searchParams = useSearchParams(); const { toast } = useToast();
+  const requestedRedirect = searchParams.get("redirect") || "";
+  const postAuthDestination = requestedRedirect.startsWith("/oauth/authorize?") && !requestedRedirect.startsWith("//") ? requestedRedirect : "/app";
   const [name, setName] = useState(""); const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [confirm, setConfirm] = useState(""); const [code, setCode] = useState("");
   const [terms, setTerms] = useState(false); const [remember, setRemember] = useState(true); const [loading, setLoading] = useState(false); const [success, setSuccess] = useState(false); const [error, setError] = useState("");
   if (step === "onboarding") return <Onboarding/>;

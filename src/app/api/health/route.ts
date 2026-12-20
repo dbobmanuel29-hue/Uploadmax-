@@ -12,6 +12,7 @@ export async function GET() {
     integrations: {
       firebaseAdmin: firebaseConfigured ? "configured" : "not-configured",
       cloudinary: process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET ? "configured" : "not-configured",
+      gemini: process.env.GEMINI_API_KEY ? "configured" : "not-configured",
       paystack: process.env.PAYSTACK_SECRET_KEY ? "configured" : "not-configured",
       stripe: process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET ? "configured" : "not-configured"
     }

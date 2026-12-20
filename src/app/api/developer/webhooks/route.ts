@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminDb, verifyRequestUser } from "@/lib/firebase/admin";
 export const runtime = "nodejs";
-const allowedEvents = new Set(["media.created", "application.created", "application.paused", "application.activated", "application.deleted", "api_key.created", "api_key.revoked", "oauth.connected"]);
+const allowedEvents = new Set(["media.created", "application.created", "application.updated", "application.paused", "application.activated", "application.deleted", "api_key.created", "api_key.revoked", "oauth.connected"]);
 function isPrivateAddress(ip: string) {
   if (ip.includes(":")) { const value = ip.toLowerCase(); return value === "::1" || value === "::" || value.startsWith("fc") || value.startsWith("fd") || value.startsWith("fe80:") || value.startsWith("::ffff:127.") || value.startsWith("::ffff:10.") || value.startsWith("::ffff:192.168."); }
   const parts = ip.split(".").map(Number);

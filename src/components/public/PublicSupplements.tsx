@@ -8,10 +8,10 @@ import { Badge } from "@/components/ui";
 import { plans } from "@/lib/demo-data";
 
 const audiences = [
-  { image: "/images/hero-social.jpg", eyebrow: "FOR CREATORS", title: "Make something unmistakably yours", text: "Plan shoots, organize originals, and keep every platform in rhythm without losing the personal touch.", href: "/app/create", label: "Open the composer" },
-  { image: "/images/post-coffee.jpg", eyebrow: "FOR SMALL BRANDS", title: "Show up like a bigger team", text: "A weekly rhythm for launches, offers, and everyday stories—clear enough for one person to run well.", href: "/app/calendar", label: "See the calendar" },
-  { image: "/images/team-studio.jpg", eyebrow: "FOR AGENCIES", title: "Keep every client in view", text: "Workspaces, approvals, campaigns, and reports give teams a shared place to do their best work.", href: "/app/team", label: "Preview collaboration" },
-  { image: "/images/media-workspace.jpg", eyebrow: "FOR SOCIAL MANAGERS", title: "Bring the whole day together", text: "Publishing, inbox, media, and analytics in one calm operating rhythm instead of a dozen open tabs.", href: "/app/analytics", label: "Explore analytics" },
+  { image: "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1200&q=78", eyebrow: "FOR CREATORS", title: "Make something unmistakably yours", text: "Plan shoots, organize originals, and keep every platform in rhythm without losing the personal touch.", href: "/app/create", label: "Open the composer" },
+  { image: "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=1200&q=78", eyebrow: "FOR SMALL BRANDS", title: "Show up like a bigger team", text: "A weekly rhythm for launches, offers, and everyday stories—clear enough for one person to run well.", href: "/app/calendar", label: "See the calendar" },
+  { image: "https://images.unsplash.com/photo-1524758631624-e2822e304c36?auto=format&fit=crop&w=1200&q=78", eyebrow: "FOR AGENCIES", title: "Keep every client in view", text: "Workspaces, approvals, campaigns, and reports give teams a shared place to do their best work.", href: "/app/team", label: "Preview collaboration" },
+  { image: "https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=1200&q=78", eyebrow: "FOR SOCIAL MANAGERS", title: "Bring the whole day together", text: "Publishing, inbox, media, and analytics in one calm operating rhythm instead of a dozen open tabs.", href: "/app/analytics", label: "Explore analytics" },
 ];
 
 export function AudienceSection() {

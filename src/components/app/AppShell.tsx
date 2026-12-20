@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { getFirebaseAuth } from "@/lib/firebase/client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, ArrowRight, BarChart3, Bell, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Command, CreditCard, FileBarChart2, FileCheck2, FilePenLine, FolderOpen, Hash, Home, Inbox, LayoutDashboard, LogOut, Megaphone, Menu, MessageCircle, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, ShieldCheck, Sparkles, UsersRound, WandSparkles, X, type LucideIcon } from "lucide-react";
+import { Activity, ArrowRight, BarChart3, Bell, CalendarDays, Code2, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Command, CreditCard, FileBarChart2, FileCheck2, FilePenLine, FolderOpen, Hash, Home, Inbox, LayoutDashboard, LogOut, Megaphone, Menu, MessageCircle, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, ShieldCheck, Sparkles, UsersRound, WandSparkles, X, type LucideIcon } from "lucide-react";
 import { Avatar, Badge, Brand } from "@/components/ui";
 import { useNotificationCenter } from "@/components/providers";
 import dynamic from "next/dynamic";
@@ -24,6 +24,7 @@ const HashtagsPage = dynamic(() => import("./Content").then(module => module.Has
 const CampaignsPage = dynamic(() => import("./InboxCampaigns").then(module => module.CampaignsPage), { loading: PageLoading });
 const InboxPage = dynamic(() => import("./InboxCampaigns").then(module => module.InboxPage), { loading: PageLoading });
 const AssistantPage = dynamic(() => import("./Assistant"), { loading: PageLoading });
+const DeveloperPage = dynamic(() => import("./Developer"), { loading: PageLoading });
 const SettingsPage = dynamic(() => import("./TeamSettings").then(module => module.SettingsPage), { loading: PageLoading });
 const TeamPage = dynamic(() => import("./TeamSettings").then(module => module.TeamPage), { loading: PageLoading });
 const BillingPage = dynamic(() => import("./BillingSupport").then(module => module.BillingPage), { loading: PageLoading });
@@ -37,16 +38,16 @@ const navGroups: { label: string; items: NavItem[] }[] = [
 ];
 const moreNavGroups: { label: string; items: NavItem[] }[] = [
   { label: "POST TOOLS", items: [{ label: "Scheduled posts", href: "/app/scheduled", icon: CalendarDays }, { label: "Drafts", href: "/app/drafts", icon: FilePenLine }, { label: "Published posts", href: "/app/published", icon: FileCheck2 }, { label: "Campaigns", href: "/app/campaigns", icon: Megaphone }, { label: "Hashtags", href: "/app/hashtags", icon: Hash }, { label: "AI assistant", href: "/app/ai", icon: WandSparkles }] },
-  { label: "ACCOUNT", items: [{ label: "Team", href: "/app/team", icon: UsersRound }, { label: "Reports", href: "/app/reports", icon: FileBarChart2 }, { label: "Billing", href: "/app/billing", icon: CreditCard }, { label: "Settings", href: "/app/settings", icon: Settings2 }, { label: "Help & support", href: "/app/support", icon: CircleHelp }] },
+  { label: "ACCOUNT", items: [{ label: "Team", href: "/app/team", icon: UsersRound }, { label: "Reports", href: "/app/reports", icon: FileBarChart2 }, { label: "Billing", href: "/app/billing", icon: CreditCard }, { label: "Settings", href: "/app/settings", icon: Settings2 }, { label: "Developer", href: "/app/developer", icon: Code2 }, { label: "Help & support", href: "/app/support", icon: CircleHelp }] },
 ];
-export const appSections = ["create", "library", "calendar", "scheduled", "drafts", "published", "accounts", "analytics", "inbox", "campaigns", "hashtags", "ai", "team", "reports", "billing", "settings", "support", "notifications"];
+export const appSections = ["create", "library", "calendar", "scheduled", "drafts", "published", "accounts", "analytics", "inbox", "campaigns", "hashtags", "ai", "team", "reports", "billing", "settings", "developer", "support", "notifications"];
 
 function ActivePage({ section }: { section: string }) {
   switch (section) {
     case "create": return <ComposerPage/>; case "library": return <LibraryPage/>; case "calendar": return <CalendarPage/>;
     case "scheduled": return <ContentListPage type="scheduled"/>; case "drafts": return <ContentListPage type="drafts"/>; case "published": return <ContentListPage type="published"/>;
     case "accounts": return <AccountsPage/>; case "analytics": return <AnalyticsPage/>; case "inbox": return <InboxPage/>; case "campaigns": return <CampaignsPage/>;
-    case "hashtags": return <HashtagsPage/>; case "ai": return <AssistantPage/>; case "team": return <TeamPage/>; case "reports": return <ReportsPage/>;
+    case "hashtags": return <HashtagsPage/>; case "ai": return <AssistantPage/>; case "developer": return <DeveloperPage/>; case "team": return <TeamPage/>; case "reports": return <ReportsPage/>;
     case "billing": return <BillingPage/>; case "settings": return <SettingsPage/>; case "support": return <SupportPage/>; case "notifications": return <NotificationsPage/>;
     default: return <OverviewPage/>;
   }

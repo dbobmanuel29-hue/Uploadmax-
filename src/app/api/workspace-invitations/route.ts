@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
+import { getAdminDb } from "@/lib/firebase/admin";
 import { isWorkspaceRole, requireWorkspaceRole, workspaceErrorResponse } from "@/lib/firebase/workspaces";
 
 export const runtime = "nodejs";
@@ -54,7 +55,9 @@ export async function POST(request: Request) {
     const tokenHash = createHash("sha256").update(token).digest("hex");
     const inviteRef = context.workspaceRef.collection("invitations").doc(tokenHash);
     const expiresAt = Timestamp.fromMillis(Date.now() + 7 * 24 * 60 * 60 * 1000);
-    await inviteRef.create({
+    const tokenRef = getAdminDb().collection("workspaceInvitationTokens").doc(tokenHash);
+    const batch = getAdminDb().batch();
+    batch.create(inviteRef, {
       workspaceId,
       tokenHash,
       email,
@@ -64,6 +67,8 @@ export async function POST(request: Request) {
       createdAt: FieldValue.serverTimestamp(),
       expiresAt,
     });
+    batch.create(tokenRef, { workspaceId, invitationId: tokenHash, status: "pending", createdAt: FieldValue.serverTimestamp() });
+    await batch.commit();
 
     const origin = process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
     const inviteUrl = new URL("/auth/accept-invite", origin);
@@ -94,7 +99,12 @@ export async function DELETE(request: Request) {
     if (context.role === "admin" && invite.data()?.role === "admin") {
       return Response.json({ error: "Only the workspace owner can revoke an administrator invitation." }, { status: 403 });
     }
-    await inviteRef.update({ status: "revoked", revokedAt: FieldValue.serverTimestamp(), revokedBy: context.user.uid });
+    const tokenRef = getAdminDb().collection("workspaceInvitationTokens").doc(tokenHash);
+    const batch = getAdminDb().batch();
+    batch.update(inviteRef, { status: "revoked", revokedAt: FieldValue.serverTimestamp(), revokedBy: context.user.uid });
+    const tokenSnapshot = await tokenRef.get();
+    if (tokenSnapshot.exists) batch.update(tokenRef, { status: "revoked", revokedAt: FieldValue.serverTimestamp() });
+    await batch.commit();
     return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return workspaceErrorResponse(error);

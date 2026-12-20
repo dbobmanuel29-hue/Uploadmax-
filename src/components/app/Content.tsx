@@ -5,8 +5,8 @@ import Link from "next/link";
 import { AlertCircle, ArrowRight, CalendarClock, Check, ChevronDown, Copy, Ellipsis, ExternalLink, FilePenLine, FolderOpen, Hash, Link2, Plus, Search, ShieldCheck, Trash2, UsersRound } from "lucide-react";
 import { Badge, ConfirmDialog, EmptyState, Modal, PageHeading, PlatformIcon, PlatformStack, SectionHeading, statusTone } from "@/components/ui";
 import { useToast } from "@/components/providers";
-import { posts as initialPosts, socialAccounts } from "@/lib/demo-data";
-import type { Platform, Post, SocialAccount } from "@/lib/types";
+import { posts as initialPosts } from "@/lib/demo-data";
+import type { Platform, Post } from "@/lib/types";
 
 export function ContentListPage({ type }: { type: "scheduled" | "drafts" | "published" }) {
   const { toast } = useToast(); const [items, setItems] = useState<Post[]>(initialPosts); const [query, setQuery] = useState(""); const [platform, setPlatform] = useState("All platforms"); const [detail, setDetail] = useState<Post | null>(null); const [deleteId, setDeleteId] = useState<string | null>(null); const [view, setView] = useState("List");

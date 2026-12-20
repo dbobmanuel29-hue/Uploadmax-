@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, BarChart3, CalendarDays, CheckCircle2, CloudUpload, HeartHandshake, LockKeyhole, MessageCircle, ShieldCheck, Sparkles, UsersRound } from "lucide-react";
+import { ArrowRight, BarChart3, BookOpen, CalendarDays, CheckCircle2, CloudUpload, HeartHandshake, LockKeyhole, MessageCircle, ShieldCheck, Sparkles, UsersRound } from "lucide-react";
 import { SiteFooter, SiteHeader } from "./SiteChrome";
 import { PublicSupplement } from "./PublicSupplements";
 import { Reveal } from "@/components/motion";

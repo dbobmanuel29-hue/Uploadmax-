@@ -245,3 +245,9 @@ img { color: transparent; }
 .platform-logo-x:hover .platform-logo-mark { color: #555; border-color: #aaa; }
 @keyframes platform-logo-wiggle { 0%, 100% { rotate: 0deg; } 20% { rotate: -9deg; } 40% { rotate: 8deg; } 60% { rotate: -5deg; } 80% { rotate: 3deg; } }
 @media (prefers-reduced-motion: reduce) { .platform-logo, .platform-logo-mark { transition: none; } .platform-logo:hover .platform-logo-mark { animation: none; transform: none; } }
+
+
+/* Accessibility and keyboard navigation */
+.skip-to-content { position: absolute; z-index: 200; top: 8px; left: 12px; transform: translateY(-160%); border-radius: 8px; background: var(--text); color: var(--surface); padding: 10px 14px; font-size: 12px; font-weight: 800; transition: transform .15s ease; }
+.skip-to-content:focus { transform: translateY(0); }
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid #78a98a; outline-offset: 3px; }

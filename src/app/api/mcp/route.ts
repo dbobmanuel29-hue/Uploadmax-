@@ -13,13 +13,24 @@ function fail(id: unknown, code: number, message: string) {
 async function authenticate(request: Request) {
   const header = request.headers.get("authorization") || "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
-  if (!token.startsWith("pm_live_")) return null;
-  const hash = createHash("sha256").update(token).digest("hex");
-  const db = getAdminDb();
-  const key = await db.collection("developerApiKeys").doc(hash).get();
-  const data = key.data();
-  if (!key.exists || !data?.active) return null;
-  return { uid: String(data.uid), scopes: (data.scopes || []) as string[] };
+  if (token.startsWith("pm_live_")) {
+    const hash = createHash("sha256").update(token).digest("hex");
+    const key = await getAdminDb().collection("developerApiKeys").doc(hash).get();
+    const data = key.data();
+    if (!key.exists || !data?.active) return null;
+    return { uid: String(data.uid), scopes: (data.scopes || []) as string[] };
+  }
+  if (token.startsWith("pm_at_")) {
+    const db = getAdminDb();
+    const hash = createHash("sha256").update(token).digest("hex");
+    const access = await db.collection("oauthAccessTokens").doc(hash).get();
+    const data = access.data();
+    if (!access.exists || !data?.active || data.expiresAt?.toMillis?.() <= Date.now()) return null;
+    const family = await db.collection("oauthTokenFamilies").doc(String(data.familyId)).get();
+    if (!family.exists || family.data()?.active !== true) return null;
+    return { uid: String(data.uid), scopes: (data.scopes || []) as string[] };
+  }
+  return null;
 }
 
 export async function GET() {
@@ -34,7 +45,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const auth = await authenticate(request);
-  if (!auth) return fail(null, -32001, "A valid PostMax API key is required.");
+  if (!auth) return NextResponse.json({ error: "A valid PostMax access token is required." }, { status: 401, headers: { "WWW-Authenticate": 'Bearer resource_metadata="https://uploadmax.vercel.app/.well-known/oauth-protected-resource"', "Cache-Control": "no-store" } });
   let body: { id?: unknown; method?: string; params?: Record<string, unknown> };
   try { body = await request.json(); } catch { return fail(null, -32700, "Invalid JSON."); }
   const id = body.id;

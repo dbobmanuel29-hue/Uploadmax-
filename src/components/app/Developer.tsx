@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Activity, BookOpen, Check, Code2, Copy, ExternalLink, KeyRound, LockKeyhole, Plus, RefreshCw, Server, ShieldCheck, Sparkles, Trash2, X } from "lucide-react";
+import { BookOpen, Code2, Copy, ExternalLink, KeyRound, LockKeyhole, Plus, RefreshCw, Server, ShieldCheck, Sparkles, Trash2, X } from "lucide-react";
 import { PageHeading } from "@/components/ui";
 import { getFirebaseAuth } from "@/lib/firebase/client";
 import { useToast } from "@/components/providers";

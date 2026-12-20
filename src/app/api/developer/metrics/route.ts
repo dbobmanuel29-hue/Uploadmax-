@@ -10,7 +10,7 @@ export async function GET(request: Request) {
       db.collection("developerApiUsage").where("uid", "==", user.uid).limit(500).get(),
       db.collection("developerAuditLogs").where("uid", "==", user.uid).limit(100).get(),
     ]);
-    const rows = usage.docs.map(doc => ({ id: doc.id, ...doc.data(), createdAt: doc.data().createdAt?.toDate?.()?.toISOString?.() || null })).sort((a,b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+    const rows: Array<{ id: string; createdAt: string | null; outcome?: unknown; [key: string]: unknown }> = usage.docs.map(doc => ({ id: doc.id, ...doc.data(), createdAt: doc.data().createdAt?.toDate?.()?.toISOString?.() || null })).sort((a,b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
     const recent = rows.filter(row => {
       const time = row.createdAt ? new Date(row.createdAt).getTime() : 0;
       return time >= since;

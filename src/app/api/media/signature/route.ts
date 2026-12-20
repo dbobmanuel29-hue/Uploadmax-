@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { isFirebaseAdminConfigured, verifyRequestUser } from "@/lib/firebase/admin";
 
 export const runtime = "nodejs";
@@ -15,10 +15,12 @@ export async function POST(request: Request) {
     const user = await verifyRequestUser(request);
     const timestamp = Math.floor(Date.now() / 1000);
     const folder = `postmax/${user.uid}`;
+    const publicId = folder + "/" + randomUUID();
     // Sign only upload parameters. No eager transformations are applied, so the
     // original uploaded asset remains the stored source file.
     const params: Record<string, string | number> = {
       folder,
+      public_id: publicId,
       overwrite: "false",
       timestamp,
       unique_filename: "true",
@@ -32,6 +34,7 @@ export async function POST(request: Request) {
       apiKey,
       timestamp,
       folder,
+      publicId,
       signature,
       uploadUrl: `https://api.cloudinary.com/v1_1/${cloudName}/auto/upload`,
       options: { overwrite: false, unique_filename: true, use_filename: true },

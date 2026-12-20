@@ -42,15 +42,23 @@ export async function POST(request: Request) {
     if (body.action === "create-application") {
       const name = String(body.name || "").trim().slice(0, 70);
       const description = String(body.description || "").trim().slice(0, 240);
+      const rawRedirectUris = Array.isArray(body.redirectUris) ? body.redirectUris : [];
+      const redirectUris = [...new Set(rawRedirectUris.map((value: unknown) => String(value).trim()).filter(Boolean))].slice(0, 10);
+      for (const value of redirectUris) {
+        let parsed: URL;
+        try { parsed = new URL(value); } catch { return jsonError("Every redirect URI must be a valid absolute URL."); }
+        if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && ["localhost", "127.0.0.1"].includes(parsed.hostname))) return jsonError("Redirect URIs must use HTTPS. HTTP is allowed only for localhost development.");
+        if (parsed.hash) return jsonError("Redirect URIs cannot contain URL fragments.");
+      }
       if (name.length < 2) return jsonError("Give your application a name (at least 2 characters).");
       const id = randomUUID();
       await db.collection("users").doc(user.uid).collection("developerApps").doc(id).set({
-        name, description, status: "active", createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+        name, description, redirectUris, status: "active", createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
       });
-      return NextResponse.json({ application: { id, name, description, status: "active" } }, { status: 201 });
+      return NextResponse.json({ application: { id, name, description, redirectUris, status: "active" } }, { status: 201 });
     }
 
-    if (body.action === "create-key") {
+    if (body.action === "update-redirect-uris") {\n      const appId = String(body.applicationId || "");\n      const rawRedirectUris = Array.isArray(body.redirectUris) ? body.redirectUris : [];\n      const redirectUris = [...new Set(rawRedirectUris.map((value: unknown) => String(value).trim()).filter(Boolean))].slice(0, 10);\n      for (const value of redirectUris) {\n        let parsed: URL;\n        try { parsed = new URL(value); } catch { return jsonError("Every redirect URI must be a valid absolute URL."); }\n        if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && ["localhost", "127.0.0.1"].includes(parsed.hostname))) return jsonError("Redirect URIs must use HTTPS. HTTP is allowed only for localhost development.");\n        if (parsed.hash) return jsonError("Redirect URIs cannot contain URL fragments.");\n      }\n      const ref = db.collection("users").doc(user.uid).collection("developerApps").doc(appId);\n      const app = await ref.get();\n      if (!app.exists || app.data()?.status !== "active") return jsonError("Application not found or inactive.", 404);\n      await ref.update({ redirectUris, updatedAt: FieldValue.serverTimestamp() });\n      return NextResponse.json({ success: true, redirectUris });\n    }\n\n    if (body.action === "create-key") {
       const appId = String(body.applicationId || "");
       const label = String(body.label || "Development key").trim().slice(0, 60);
       const appRef = db.collection("users").doc(user.uid).collection("developerApps").doc(appId);

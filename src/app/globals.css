@@ -251,3 +251,28 @@ img { color: transparent; }
 .skip-to-content { position: absolute; z-index: 200; top: 8px; left: 12px; transform: translateY(-160%); border-radius: 8px; background: var(--text); color: var(--surface); padding: 10px 14px; font-size: 12px; font-weight: 800; transition: transform .15s ease; }
 .skip-to-content:focus { transform: translateY(0); }
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid #78a98a; outline-offset: 3px; }
+
+
+/* Workspace and media library small-screen safeguards */
+.app-shell { width: 100%; overflow-x: clip; }
+.app-main { min-width: 0; width: 100%; }
+.app-content .panel, .app-content section, .app-content aside { min-width: 0; }
+.header-dropdown { max-width: calc(100vw - 24px); }
+.media-tile { min-width: 0; }
+.media-tile-image { display: block; }
+@media (max-width: 640px) {
+  .app-topbar { gap: 8px; }
+  .topbar-actions { gap: 4px; }
+  .app-content .panel { padding-left: 14px; padding-right: 14px; }
+  .app-content .tabs { min-width: 0; }
+  .app-content .tabs button { padding-left: 8px; padding-right: 8px; }
+  .modal-overlay { padding: 10px; }
+  .modal-wide { width: 100%; max-width: 100%; }
+  .modal-body { min-width: 0; }
+}
+@media (max-width: 380px) {
+  .app-content { padding-left: 10px; padding-right: 10px; }
+  .app-content .panel { padding-left: 11px; padding-right: 11px; }
+  .app-content .tabs button { font-size: 11px; }
+  .app-content .segmented { flex: none; }
+}

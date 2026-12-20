@@ -4,7 +4,7 @@ PostMax is a responsive social media management platform built with Next.js, Typ
 
 ## Current status
 
-The project is under active development. The public website and workspace interface are in place, with Firebase Authentication and the initial profile/workspace onboarding flow being connected.
+The project is under active development. The latest main branch also includes the authenticated media library API foundation. The public website and workspace interface are in place, with Firebase Authentication and the initial profile/workspace onboarding flow being connected.
 
 Implemented:
 - Public marketing pages and responsive navigation.

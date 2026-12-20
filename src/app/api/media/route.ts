@@ -103,7 +103,9 @@ export async function DELETE(request: Request) {
   try {
     const user = await verifyRequestUser(request);
     const body = await request.json().catch(() => ({}));
-    const ids = Array.isArray(body.ids) ? [...new Set(body.ids.filter((id: unknown): id is string => typeof id === "string" && /^[a-f0-9]{64}$/.test(id)))].slice(0, 25) : [];
+    const submittedIds = Array.isArray(body.ids) ? body.ids : [];
+    if (submittedIds.length > 100) return Response.json({ error: "Delete up to 100 files at a time." }, { status: 400 });
+    const ids = [...new Set(submittedIds.filter((id: unknown): id is string => typeof id === "string" && /^[a-f0-9]{64}$/.test(id)))];
     if (!ids.length) return Response.json({ error: "Select at least one valid media file." }, { status: 400 });
 
     const results: { id: string; ok: boolean; error?: string }[] = [];

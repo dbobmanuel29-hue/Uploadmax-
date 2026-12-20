@@ -231,3 +231,17 @@ img { color: transparent; }
 @media (max-width: 850px) {
   .app-topbar { backdrop-filter: none; }
 }
+
+
+/* Social channel marks on the public homepage */
+.platform-logo { color: var(--heading); transition: color .2s ease, transform .2s ease; cursor: default; }
+.platform-logo-mark { display: inline-grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); color: var(--heading); box-shadow: 0 3px 10px rgba(20,44,36,.05); transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+.platform-logo:hover .platform-logo-mark { animation: platform-logo-wiggle .48s ease-in-out; transform: translateY(-3px) scale(1.08); box-shadow: 0 8px 18px rgba(20,44,36,.13); }
+.platform-logo-instagram:hover .platform-logo-mark { color: #d9468f; border-color: #e9a5c7; }
+.platform-logo-tiktok:hover .platform-logo-mark { color: #111; border-color: #9edfe2; }
+.platform-logo-facebook:hover .platform-logo-mark { color: #1877f2; border-color: #a9c9f5; }
+.platform-logo-youtube:hover .platform-logo-mark { color: #e62117; border-color: #f2b1ad; }
+.platform-logo-linkedin:hover .platform-logo-mark { color: #0a66c2; border-color: #a9c9e9; }
+.platform-logo-x:hover .platform-logo-mark { color: #555; border-color: #aaa; }
+@keyframes platform-logo-wiggle { 0%, 100% { rotate: 0deg; } 20% { rotate: -9deg; } 40% { rotate: 8deg; } 60% { rotate: -5deg; } 80% { rotate: 3deg; } }
+@media (prefers-reduced-motion: reduce) { .platform-logo, .platform-logo-mark { transition: none; } .platform-logo:hover .platform-logo-mark { animation: none; transform: none; } }

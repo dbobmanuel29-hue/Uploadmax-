@@ -56,6 +56,7 @@ export default function LibraryPage() {
         data.append("api_key", signed.apiKey);
         data.append("timestamp", String(signed.timestamp));
         data.append("folder", signed.folder);
+        data.append("public_id", signed.publicId);
         data.append("overwrite", "false");
         data.append("unique_filename", "true");
         data.append("use_filename", "true");

@@ -41,10 +41,18 @@ export default function AuthPage({ step }: { step: AuthStep }) {
     let active = true;
     async function completeGoogleRedirect() {
       try {
-        const result = await getRedirectResult(getFirebaseAuth());
-        if (result) {
-          await saveProfile(result.user, result.user.displayName || "");
-          if (active) router.replace("/app");
+        const auth = getFirebaseAuth();
+        const result = await getRedirectResult(auth);
+        // Some browsers restore the Firebase session even when the redirect
+        // result object is empty. Check the restored session as a fallback.
+        const user = result?.user ?? auth.currentUser;
+        if (user) {
+          if (active) setLoading(true);
+          await saveProfile(user, user.displayName || "");
+          if (active) {
+            router.replace("/app");
+            router.refresh();
+          }
         }
       } catch (reason) {
         if (active) setError(friendlyError(reason));

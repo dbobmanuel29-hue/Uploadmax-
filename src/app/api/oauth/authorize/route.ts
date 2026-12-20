@@ -72,7 +72,7 @@ export async function POST(request: Request) {
       clientId: client.id,
       name: client.data()?.name || "PostMax application",
       scopes: params.get("scope")!.split(/\s+/).filter(Boolean),
-      status: "active",
+      status: "pending",
       updatedAt: FieldValue.serverTimestamp(),
       connectedAt: FieldValue.serverTimestamp(),
     }, { merge: true });

@@ -85,6 +85,7 @@ export async function POST(request: Request) {
       if (!app.exists || app.data()?.status === "deleted") return jsonError("Application not found.", 404);
       await ref.update({ redirectUris, updatedAt: FieldValue.serverTimestamp() });
       await db.collection("oauthClients").doc(appId).set({ ownerUid: user.uid, name: app.data()?.name || "PostMax application", redirectUris, status: app.data()?.status || "active" }, { merge: true });
+      await db.collection("developerAuditLogs").add({ uid: user.uid, action: "application.redirect_uris_updated", targetId: appId, createdAt: FieldValue.serverTimestamp() });
       return NextResponse.json({ success: true, redirectUris });
     }
 

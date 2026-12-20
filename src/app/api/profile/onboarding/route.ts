@@ -41,6 +41,7 @@ export async function POST(request: Request) {
     const profileRef = db.collection("users").doc(user.uid);
     const workspaceRef = db.collection("workspaces").doc(user.uid);
     const memberRef = workspaceRef.collection("members").doc(user.uid);
+    const userMembershipRef = profileRef.collection("workspaceMemberships").doc(user.uid);
 
     await db.runTransaction(async transaction => {
       const [profileSnapshot, workspaceSnapshot, memberSnapshot] = await Promise.all([
@@ -69,6 +70,17 @@ export async function POST(request: Request) {
         joinedAt: memberSnapshot.exists
           ? memberSnapshot.data()?.joinedAt || FieldValue.serverTimestamp()
           : FieldValue.serverTimestamp(),
+      }, { merge: true });
+
+      transaction.set(userMembershipRef, {
+        workspaceId: user.uid,
+        workspaceName,
+        role: "owner",
+        status: "active",
+        joinedAt: memberSnapshot.exists
+          ? memberSnapshot.data()?.joinedAt || FieldValue.serverTimestamp()
+          : FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
       }, { merge: true });
 
       transaction.set(profileRef, {

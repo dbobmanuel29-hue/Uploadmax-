@@ -121,6 +121,7 @@ export default function AppShell({ section }: { section: string }) {
         setWorkspace(selected.name);
       }
       setWorkspaceOpen(false);
+      window.dispatchEvent(new Event("postmax:workspace-changed"));
       router.refresh();
     } catch (error) {
       console.error("PostMax workspace switch failed:", error);

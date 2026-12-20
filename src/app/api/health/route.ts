@@ -1,6 +1,19 @@
-export const dynamic = "force-dynamic";
+import { isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 
-/** Frontend-preview healthcheck. This does not claim database or external integration availability. */
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
 export async function GET() {
-  return Response.json({ ok: true, application: "postmax", mode: "frontend-preview", integrations: "not-configured" });
+  const firebaseConfigured = isFirebaseAdminConfigured();
+  return Response.json({
+    ok: true,
+    application: "postmax",
+    mode: firebaseConfigured ? "backend-foundation-configured" : "backend-foundation-awaiting-credentials",
+    integrations: {
+      firebaseAdmin: firebaseConfigured ? "configured" : "not-configured",
+      cloudinary: process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET ? "configured" : "not-configured",
+      paystack: process.env.PAYSTACK_SECRET_KEY ? "configured" : "not-configured",
+      stripe: process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET ? "configured" : "not-configured"
+    }
+  });
 }

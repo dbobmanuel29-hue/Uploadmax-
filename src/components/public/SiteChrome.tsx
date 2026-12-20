@@ -33,6 +33,12 @@ export function SiteHeader({ active }: { active?: string }) {
   const [signedIn, setSignedIn] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open]);
+  useEffect(() => {
     try {
       return onAuthStateChanged(getFirebaseAuth(), user => {
         setSignedIn(Boolean(user));

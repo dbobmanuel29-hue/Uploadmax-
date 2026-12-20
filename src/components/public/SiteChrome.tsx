@@ -9,6 +9,25 @@ import { Brand } from "@/components/ui";
 
 const nav = [{ label: "Home", href: "/" }, { label: "Features", href: "/features" }, { label: "Pricing", href: "/pricing" }, { label: "About", href: "/about" }, { label: "Contact", href: "/contact" }, { label: "Help", href: "/help" }];
 
+export function PublicAccountLink({ className = "btn btn-primary", children, signedInLabel = "Open workspace" }: { className?: string; children: React.ReactNode; signedInLabel?: string }) {
+  const [signedIn, setSignedIn] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
+  useEffect(() => {
+    try {
+      return onAuthStateChanged(getFirebaseAuth(), user => {
+        setSignedIn(Boolean(user));
+        setAuthChecked(true);
+      });
+    } catch {
+      setAuthChecked(true);
+    }
+  }, []);
+  if (!authChecked) return <span className={className} aria-hidden="true">{children}</span>;
+  return <Link href={signedIn ? "/app" : "/auth/sign-up"} className={className}>
+    {signedIn ? <>{signedInLabel} <ArrowRight size={14}/></> : children}
+  </Link>;
+}
+
 export function SiteHeader({ active }: { active?: string }) {
   const [open, setOpen] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
@@ -33,7 +52,7 @@ export function SiteHeader({ active }: { active?: string }) {
 export function SiteFooter() {
   return <footer className="site-footer"><div className="site-container">
     <div className="footer-grid">
-      <div><Brand/><p className="mt-5 max-w-[270px] text-[12px] leading-[1.8] text-[#b4cec2]">A better way to bring your social presence together. Made for the ideas worth sharing.</p><Link href="/auth/sign-up" className="mt-6 inline-flex items-center gap-2 text-[12px] font-bold text-white">Create your account <ArrowRight size={14}/></Link></div>
+      <div><Brand/><p className="mt-5 max-w-[270px] text-[12px] leading-[1.8] text-[#b4cec2]">A better way to bring your social presence together. Made for the ideas worth sharing.</p><PublicAccountLink className="mt-6 inline-flex items-center gap-2 text-[12px] font-bold text-white">Create your account <ArrowRight size={14}/></PublicAccountLink></div>
       <div><h4>Product</h4><Link href="/features">Features</Link><Link href="/pricing">Pricing</Link><Link href="/status">Status</Link></div>
       <div><h4>Company</h4><Link href="/about">About PostMax</Link><Link href="/contact">Contact</Link><Link href="/help">Help centre</Link><Link href="/faq">FAQ</Link></div>
       <div><h4>Legal</h4><Link href="/privacy">Privacy policy</Link><Link href="/terms">Terms of service</Link><Link href="/cookies">Cookie policy</Link></div>

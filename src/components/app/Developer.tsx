@@ -41,7 +41,7 @@ export default function DeveloperPage() {
   const [pkceVerifier, setPkceVerifier] = useState("");
   const [pkceBusy, setPkceBusy] = useState(false);
   const [analytics, setAnalytics] = useState<{totalRequests:number;successfulRequests:number;failedRequests:number;requests:Array<Record<string,unknown>>;audit:Array<Record<string,unknown>>} | null>(null);
-  const [webhooks, setWebhooks] = useState<Array<{id:string;url:string;events:string[];active:boolean}>>([]);
+  const [webhooks, setWebhooks] = useState<Array<{id:string;url:string;events:string[];active:boolean}>>([]);\n  const [webhookDeliveries, setWebhookDeliveries] = useState<Array<Record<string,unknown>>>([]);
   const [webhookUrl, setWebhookUrl] = useState("");
   const [webhookEvents, setWebhookEvents] = useState<string[]>(["media.created"]);
   const [webhookSecret, setWebhookSecret] = useState("");
@@ -137,7 +137,7 @@ export default function DeveloperPage() {
       const response = await fetch("/api/developer/webhooks", { headers: await authHeaders(), cache: "no-store" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not load webhooks.");
-      setWebhooks(data.webhooks || []);
+      setWebhooks(data.webhooks || []);\n      setWebhookDeliveries(data.deliveries || []);
     } catch (error) { toast("Webhooks", error instanceof Error ? error.message : "Could not load webhooks.", "error"); }
   }
 
@@ -320,6 +320,7 @@ export default function DeveloperPage() {
       {webhookSecret && <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950"><b className="text-[11px]">Copy your webhook signing secret now</b><code className="mt-2 block break-all rounded bg-white p-2 text-[10px]">{webhookSecret}</code><button className="btn btn-secondary btn-sm mt-2" onClick={() => void copy(webhookSecret)}>Copy secret</button><button className="btn btn-secondary btn-sm ml-2 mt-2" onClick={() => setWebhookSecret("")}>Dismiss</button></div>}
       <form onSubmit={createWebhook} className="panel space-y-3 p-4"><label className="block text-[10px] font-bold">HTTPS endpoint<input className="input mt-1.5" type="url" required value={webhookUrl} onChange={event => setWebhookUrl(event.target.value)} placeholder="https://your-app.com/postmax/webhook"/></label><div className="space-y-2 text-[10px]"><b>Events</b>{[{id:"media.created",label:"Media uploaded"},{id:"application.created",label:"Application created"},{id:"application.paused",label:"Application paused"},{id:"application.activated",label:"Application activated"},{id:"application.deleted",label:"Application deleted"},{id:"api_key.created",label:"API key created"},{id:"api_key.revoked",label:"API key revoked"},{id:"oauth.connected",label:"OAuth application connected"}].map(item => <label key={item.id} className="flex items-center gap-2"><input type="checkbox" checked={webhookEvents.includes(item.id)} onChange={event => setWebhookEvents(old => event.target.checked ? [...old,item.id] : old.filter(value => value !== item.id))}/>{item.label}</label>)}</div><button className="btn btn-primary btn-sm" disabled={busy || !webhookEvents.length}>Create webhook</button></form>
       <div className="panel p-4"><h3 className="text-[12px] font-extrabold">Registered endpoints</h3>{!webhooks.length ? <p className="mt-3 text-[10px] text-muted">No webhook endpoints configured.</p> : <div className="mt-3 space-y-2">{webhooks.map(item => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--surface-alt)] p-3"><div className="min-w-0"><code className="break-all text-[10px]">{item.url}</code><p className="mt-1 text-[9px] text-muted">{item.events.join(", ")} · {item.active ? "Active" : "Disabled"}</p></div>{item.active && <button className="btn btn-secondary btn-sm !text-red-600" onClick={() => void disableWebhook(item.id)} disabled={busy}>Disable</button>}</div>)}</div>}</div>
+      <div className="panel p-4"><h3 className="text-[12px] font-extrabold">Recent delivery attempts</h3>{!webhookDeliveries.length ? <p className="mt-3 text-[10px] text-muted">No webhook deliveries have been recorded yet.</p> : <div className="mt-3 space-y-2">{webhookDeliveries.map(item => <div key={String(item.id)} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--surface-alt)] p-3 text-[10px]"><span>{String(item.event)} · HTTP {String(item.status || 0)}</span><span className={item.outcome === "delivered" ? "text-emerald-700" : "text-red-600"}>{String(item.outcome)}</span></div>)}</div>}</div>
       <p className="text-[10px] leading-relaxed text-muted">Webhook requests include X-PostMax-Event, X-PostMax-Delivery and X-PostMax-Signature headers. Verify the HMAC-SHA256 signature using the secret shown once. Delivery attempts are logged; automatic retries and replay are not yet enabled.</p>
     </section>}
   </div>;

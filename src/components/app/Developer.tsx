@@ -1,0 +1,136 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { Activity, ArrowDownToLine, ArrowRight, BookOpen, Check, ChevronRight, Code2, Copy, ExternalLink, KeyRound, LockKeyhole, Plus, RefreshCw, Server, ShieldCheck, Sparkles, Trash2, Webhook, X } from "lucide-react";
+import { PageHeading, SectionHeading } from "@/components/ui";
+import { getFirebaseAuth } from "@/lib/firebase/client";
+import { useToast } from "@/components/providers";
+
+type ApiKey = { id: string; label: string; prefix: string; scopes: string[]; active: boolean; createdAt?: string | null };
+type DeveloperApp = { id: string; name: string; description?: string; status: string; keys: ApiKey[] };
+type Tab = "applications" | "mcp" | "api" | "oauth";
+
+async function authHeaders() {
+  const user = getFirebaseAuth().currentUser;
+  if (!user) throw new Error("Please sign in again.");
+  return { Authorization: `Bearer ${await user.getIdToken()}`, "Content-Type": "application/json" };
+}
+
+export default function DeveloperPage() {
+  const { toast } = useToast();
+  const [tab, setTab] = useState<Tab>("applications");
+  const [apps, setApps] = useState<DeveloperApp[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
+  const [appName, setAppName] = useState("");
+  const [appDescription, setAppDescription] = useState("");
+  const [newKeyFor, setNewKeyFor] = useState<string | null>(null);
+  const [keyLabel, setKeyLabel] = useState("Development key");
+  const [revealedKey, setRevealedKey] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  const mcpUrl = typeof window !== "undefined" ? `${window.location.origin}/api/mcp` : "https://uploadmax.vercel.app/api/mcp";
+  const activeApps = useMemo(() => apps.filter(app => app.status === "active"), [apps]);
+
+  async function loadApps() {
+    setLoading(true);
+    try {
+      const response = await fetch("/api/developer/applications", { headers: await authHeaders(), cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not load applications.");
+      setApps(data.applications || []);
+    } catch (error) {
+      toast({ title: "Developer centre", description: error instanceof Error ? error.message : "Could not load applications.", variant: "error" });
+    } finally { setLoading(false); }
+  }
+
+  useEffect(() => { void loadApps(); }, []);
+
+  async function createApplication(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      const response = await fetch("/api/developer/applications", { method: "POST", headers: await authHeaders(), body: JSON.stringify({ action: "create-application", name: appName, description: appDescription }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Application could not be created.");
+      setAppName(""); setAppDescription(""); setShowCreate(false);
+      await loadApps();
+      toast({ title: "Application created", description: "Your new application is ready for an API key." });
+    } catch (error) {
+      toast({ title: "Could not create application", description: error instanceof Error ? error.message : "Please try again.", variant: "error" });
+    } finally { setBusy(false); }
+  }
+
+  async function createKey(appId: string) {
+    setBusy(true);
+    try {
+      const response = await fetch("/api/developer/applications", { method: "POST", headers: await authHeaders(), body: JSON.stringify({ action: "create-key", applicationId: appId, label: keyLabel }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "API key could not be created.");
+      setRevealedKey(data.key || ""); setNewKeyFor(null); setKeyLabel("Development key");
+      await loadApps();
+    } catch (error) {
+      toast({ title: "Could not create API key", description: error instanceof Error ? error.message : "Please try again.", variant: "error" });
+    } finally { setBusy(false); }
+  }
+
+  async function updateRecord(action: "revoke-key" | "delete-application", id: string) {
+    const prompt = action === "revoke-key" ? "Revoke this API key? Any integration using it will stop working." : "Delete this application and revoke all its API keys?";
+    if (!window.confirm(prompt)) return;
+    setBusy(true);
+    try {
+      const response = await fetch("/api/developer/applications", { method: "PATCH", headers: await authHeaders(), body: JSON.stringify(action === "revoke-key" ? { action, keyId: id } : { action, applicationId: id }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "The change could not be saved.");
+      await loadApps();
+      toast({ title: action === "revoke-key" ? "API key revoked" : "Application deleted", description: "The change has been applied." });
+    } catch (error) {
+      toast({ title: "Action failed", description: error instanceof Error ? error.message : "Please try again.", variant: "error" });
+    } finally { setBusy(false); }
+  }
+
+  async function copy(value: string) {
+    try { await navigator.clipboard.writeText(value); setCopied(true); window.setTimeout(() => setCopied(false), 1600); }
+    catch { toast({ title: "Copy unavailable", description: "Select and copy the value manually.", variant: "error" }); }
+  }
+
+  const tabs: { id: Tab; label: string; icon: typeof Code2 }[] = [
+    { id: "applications", label: "Applications", icon: Code2 },
+    { id: "mcp", label: "AI & MCP", icon: Sparkles },
+    { id: "oauth", label: "OAuth 2.1", icon: ShieldCheck },
+    { id: "api", label: "API reference", icon: BookOpen },
+  ];
+
+  return <div className="space-y-6">
+    <PageHeading eyebrow="BUILD WITH POSTMAX" title="Developer centre" description="Create integrations, manage API credentials and connect compatible AI agents to your PostMax workspace." actions={<span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-2 text-[10px] font-bold text-muted"><span className="h-2 w-2 rounded-full bg-emerald-500"/> Free developer preview</span>} />
+    <div className="grid gap-3 sm:grid-cols-3">
+      <div className="panel p-4"><div className="flex items-center gap-2 text-muted"><Code2 size={16}/><span className="text-[10px] font-bold uppercase tracking-wider">Applications</span></div><p className="mt-3 text-2xl font-extrabold">{activeApps.length}</p><p className="mt-1 text-[11px] text-muted">Active integrations</p></div>
+      <div className="panel p-4"><div className="flex items-center gap-2 text-muted"><KeyRound size={16}/><span className="text-[10px] font-bold uppercase tracking-wider">API keys</span></div><p className="mt-3 text-2xl font-extrabold">{apps.reduce((sum, app) => sum + app.keys.filter(key => key.active).length, 0)}</p><p className="mt-1 text-[11px] text-muted">Active credentials</p></div>
+      <div className="panel p-4"><div className="flex items-center gap-2 text-muted"><Server size={16}/><span className="text-[10px] font-bold uppercase tracking-wider">MCP server</span></div><p className="mt-3 text-lg font-extrabold">Available</p><p className="mt-1 text-[11px] text-muted">Read-only tools in this preview</p></div>
+    </div>
+
+    <div className="flex gap-1 overflow-x-auto rounded-xl border border-border bg-surface p-1">
+      {tabs.map(item => <button key={item.id} onClick={() => setTab(item.id)} className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2.5 text-[11px] font-bold transition ${tab === item.id ? "bg-[var(--soft)] text-brand shadow-sm" : "text-muted hover:bg-[var(--surface-alt)]"}`}><item.icon size={15}/>{item.label}</button>)}
+    </div>
+
+    {tab === "applications" && <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-[15px] font-extrabold">Manage applications</h2><p className="mt-1 text-[11px] text-muted">Create an application for a website, tool or AI agent that needs PostMax access.</p></div><div className="flex gap-2"><button className="btn btn-secondary btn-sm" onClick={() => void loadApps()} disabled={loading}><RefreshCw size={13}/> Refresh</button><button className="btn btn-primary btn-sm" onClick={() => setShowCreate(true)}><Plus size={14}/> Create application</button></div></div>
+      {showCreate && <form onSubmit={createApplication} className="panel space-y-3 p-4 sm:p-5"><div className="flex items-center justify-between"><h3 className="text-[13px] font-extrabold">New application</h3><button type="button" className="icon-btn" onClick={() => setShowCreate(false)} aria-label="Close"><X size={15}/></button></div><label className="block text-[11px] font-bold">Application name<input className="input mt-1.5" required minLength={2} maxLength={70} value={appName} onChange={event => setAppName(event.target.value)} placeholder="e.g. My content assistant"/></label><label className="block text-[11px] font-bold">Description <span className="font-normal text-muted">(optional)</span><textarea className="input mt-1.5 min-h-20 py-2" maxLength={240} value={appDescription} onChange={event => setAppDescription(event.target.value)} placeholder="What will this integration do?"/></label><div className="flex justify-end gap-2"><button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowCreate(false)}>Cancel</button><button className="btn btn-primary btn-sm" disabled={busy}>{busy ? "Creating…" : "Create application"}</button></div></form>}
+      {revealedKey && <div className="rounded-xl border border-amber-300/60 bg-amber-50 p-4 text-amber-950"><div className="flex items-start gap-2"><LockKeyhole size={17}/><div className="min-w-0 flex-1"><b className="text-[12px]">Copy your new API key now</b><p className="mt-1 text-[10px] leading-relaxed">This secret is shown only once. PostMax stores a one-way hash, so you cannot reveal it again later.</p><div className="mt-3 flex flex-wrap items-center gap-2"><code className="max-w-full break-all rounded-lg border border-amber-300 bg-white px-3 py-2 text-[11px]">{revealedKey}</code><button className="btn btn-secondary btn-sm" onClick={() => void copy(revealedKey)}><Copy size={13}/>{copied ? "Copied" : "Copy key"}</button><button className="icon-btn" onClick={() => setRevealedKey("")} aria-label="Dismiss"><X size={14}/></button></div></div></div></div>}
+      {loading ? <div className="panel p-8 text-center text-[12px] text-muted">Loading your applications…</div> : apps.length === 0 ? <div className="panel p-9 text-center"><div className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-[var(--soft)] text-brand"><Code2 size={22}/></div><h3 className="mt-3 text-[14px] font-extrabold">No applications yet</h3><p className="mx-auto mt-1 max-w-md text-[11px] leading-relaxed text-muted">Create your first application to generate a private API key and connect your own tools to PostMax.</p><button className="btn btn-primary btn-sm mt-4" onClick={() => setShowCreate(true)}><Plus size={14}/> Create application</button></div> : <div className="space-y-3">{apps.map(app => <article key={app.id} className="panel p-4 sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div className="flex min-w-0 items-start gap-3"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--soft)] text-brand"><Code2 size={18}/></div><div className="min-w-0"><h3 className="text-[13px] font-extrabold">{app.name}</h3><p className="mt-1 text-[10px] text-muted">{app.description || "No description added."}</p><p className="mt-1 text-[9px] text-muted">Application ID: <code>{app.id}</code></p></div></div><div className="flex items-center gap-2"><span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[9px] font-bold text-emerald-700">Active</span><button className="icon-btn text-red-500" title="Delete application" onClick={() => void updateRecord("delete-application", app.id)} disabled={busy}><Trash2 size={15}/></button></div></div><div className="mt-4 border-t border-border pt-3"><div className="flex flex-wrap items-center justify-between gap-2"><b className="text-[10px] font-bold">API credentials</b><button className="btn btn-secondary btn-sm" onClick={() => setNewKeyFor(newKeyFor === app.id ? null : app.id)}><Plus size={12}/> Create API key</button></div>{newKeyFor === app.id && <div className="mt-3 flex flex-wrap gap-2"><input className="input min-w-[170px] flex-1" value={keyLabel} onChange={event => setKeyLabel(event.target.value)} maxLength={60} placeholder="Key label"/><button className="btn btn-primary btn-sm" disabled={busy} onClick={() => void createKey(app.id)}>Generate key</button><button className="btn btn-secondary btn-sm" onClick={() => setNewKeyFor(null)}>Cancel</button></div>}{app.keys.length === 0 ? <p className="mt-3 text-[10px] text-muted">No keys created for this application.</p> : <div className="mt-2 space-y-2">{app.keys.map(key => <div key={key.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--surface-alt)] px-3 py-2"><div className="min-w-0"><p className="text-[10px] font-bold">{key.label} <span className={key.active ? "text-emerald-700" : "text-muted"}>· {key.active ? "Active" : "Revoked"}</span></p><code className="text-[10px] text-muted">{key.prefix}••••••••</code><p className="mt-0.5 text-[9px] text-muted">Scopes: {key.scopes.join(", ")}</p></div>{key.active && <button className="btn btn-secondary btn-sm !text-red-600" onClick={() => void updateRecord("revoke-key", key.id)} disabled={busy}>Revoke</button>}</div>)}</div>}</div></article>)}</div>}
+    </section>}
+
+    {tab === "mcp" && <section className="space-y-4">
+      <div className="panel p-5 sm:p-6"><div className="flex items-start gap-3"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[var(--soft)] text-brand"><Sparkles size={21}/></div><div><h2 className="text-[15px] font-extrabold">Connect an AI assistant via MCP</h2><p className="mt-1 text-[11px] leading-relaxed text-muted">The PostMax MCP server exposes a small set of read-only tools to compatible AI clients. Create an application and API key first.</p></div></div><div className="mt-5"><label className="text-[10px] font-bold uppercase tracking-wider text-muted">MCP server URL</label><div className="mt-1.5 flex flex-wrap gap-2"><code className="min-w-0 flex-1 break-all rounded-lg border border-border bg-[var(--surface-alt)] px-3 py-3 text-[11px]">{mcpUrl}</code><button className="btn btn-secondary btn-sm" onClick={() => void copy(mcpUrl)}><Copy size={13}/> Copy URL</button></div></div><div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-border p-3"><b className="text-[11px]">Available tools</b><ul className="mt-2 space-y-2 text-[10px] leading-relaxed text-muted"><li><code>postmax_list_media</code> — read recent media library items.</li><li><code>postmax_workspace_summary</code> — get a media count and workspace summary.</li></ul></div><div className="rounded-xl border border-border p-3"><b className="text-[11px]">Authentication</b><p className="mt-2 text-[10px] leading-relaxed text-muted">Use an API key as a Bearer token in the Authorization header. Keys are private and can be revoked at any time.</p></div></div></div>
+      <div className="panel p-5"><h3 className="text-[13px] font-extrabold">Connect a custom MCP client</h3><ol className="mt-3 list-decimal space-y-2 pl-5 text-[11px] leading-relaxed text-muted"><li>Create an application in the Applications tab.</li><li>Generate an API key with the <code>workspace:read</code> and <code>media:read</code> scopes.</li><li>In your MCP client, add a custom HTTP connector using the server URL above.</li><li>Set authentication to Bearer token and paste your API key into the client's secure credential field.</li><li>Ask your agent to list recent PostMax media or summarize your workspace.</li></ol><div className="mt-4 rounded-lg bg-[var(--surface-alt)] p-3"><b className="text-[10px]">Example prompt</b><p className="mt-1 text-[11px] text-muted">“Use PostMax to show me the 10 most recent items in my media library and summarize their file types.”</p></div><p className="mt-3 text-[10px] leading-relaxed text-muted">Client compatibility varies. Some clients, including ChatGPT custom connectors, may require OAuth discovery and authorization rather than a manually supplied Bearer key. OAuth support is not enabled in this preview yet.</p></div>
+    </section>}
+
+    {tab === "oauth" && <section className="panel p-5 sm:p-6"><div className="flex items-start gap-3"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[var(--soft)] text-brand"><ShieldCheck size={21}/></div><div><h2 className="text-[15px] font-extrabold">OAuth 2.1 authorization</h2><p className="mt-1 text-[11px] leading-relaxed text-muted">A standards-based authorization flow for third-party apps, with user consent and scoped access.</p></div></div><div className="mt-5 rounded-xl border border-dashed border-border p-4"><span className="rounded-full bg-amber-50 px-2.5 py-1 text-[9px] font-bold text-amber-800">Not enabled yet</span><h3 className="mt-3 text-[12px] font-extrabold">OAuth endpoints are the next security milestone</h3><p className="mt-1 text-[11px] leading-relaxed text-muted">The current free preview uses revocable, hashed API keys. We will add OAuth authorization, PKCE, consent screens, token exchange, refresh and revocation after the client registry and redirect-URI validation are implemented. We will not expose a fake authorization URL or issue insecure access tokens.</p><ul className="mt-4 grid gap-2 text-[10px] text-muted sm:grid-cols-2"><li className="flex items-center gap-2"><Check size={13} className="text-emerald-600"/> Application registration</li><li className="flex items-center gap-2"><Check size={13} className="text-emerald-600"/> Revocable API credentials</li><li className="flex items-center gap-2"><Activity size={13}/> Authorization code + PKCE</li><li className="flex items-center gap-2"><Activity size={13}/> Token exchange and revocation</li></ul></div></section>}
+
+    {tab === "api" && <section className="space-y-4">
+      <div className="panel p-5 sm:p-6"><div className="flex items-start gap-3"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[var(--soft)] text-brand"><BookOpen size={21}/></div><div><h2 className="text-[15px] font-extrabold">API reference</h2><p className="mt-1 text-[11px] leading-relaxed text-muted">Machine-readable OpenAPI descriptions and a quick start for the current MCP endpoint.</p></div></div><div className="mt-5 grid gap-3 sm:grid-cols-2"><a className="subtle-card flex items-center justify-between p-4 hover:border-brand" href="/api/developer/openapi.json" target="_blank" rel="noreferrer"><span><b className="block text-[11px]">OpenAPI JSON</b><span className="mt-1 block text-[10px] text-muted">Download / inspect JSON schema</span></span><ExternalLink size={15}/></a><a className="subtle-card flex items-center justify-between p-4 hover:border-brand" href="/api/developer/openapi.yaml" target="_blank" rel="noreferrer"><span><b className="block text-[11px]">OpenAPI YAML</b><span className="mt-1 block text-[10px] text-muted">Download / inspect YAML schema</span></span><ExternalLink size={15}/></a></div></div>
+      <div className="panel p-5"><h3 className="text-[13px] font-extrabold">Quick start</h3><p className="mt-1 text-[10px] text-muted">Send a JSON-RPC request to the MCP endpoint with your API key.</p><pre className="mt-3 overflow-x-auto rounded-xl bg-[#14231e] p-4 text-[10px] leading-relaxed text-[#d8eadc]"><code>{`curl -X POST "${mcpUrl}" \\\n  -H "Authorization: Bearer YOUR_POSTMAX_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`}</code></pre><div className="mt-4"><h4 className="text-[11px] font-bold">Current scope</h4><p className="mt-1 text-[10px] leading-relaxed text-muted">This free preview is read-only. It does not publish posts, send messages, change account settings or access social network credentials. Those operations will only be exposed after their underlying PostMax workflows and permission checks are production-ready.</p></div></div>
+    </section>}
+  </div>;
+}

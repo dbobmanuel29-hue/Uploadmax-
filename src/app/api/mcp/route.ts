@@ -28,6 +28,8 @@ async function authenticate(request: Request) {
     if (!access.exists || !data?.active || data.expiresAt?.toMillis?.() <= Date.now()) return null;
     const family = await db.collection("oauthTokenFamilies").doc(String(data.familyId)).get();
     if (!family.exists || family.data()?.active !== true) return null;
+    const client = await db.collection("oauthClients").doc(String(data.clientId)).get();
+    if (!client.exists || client.data()?.status !== "active") return null;
     return { uid: String(data.uid), scopes: (data.scopes || []) as string[] };
   }
   return null;

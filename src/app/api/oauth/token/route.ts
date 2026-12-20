@@ -61,7 +61,7 @@ export async function POST(request: Request) {
         if (challenge !== data.codeChallenge) throw new Error("invalid_grant");
         const grantRef = db.collection("users").doc(data.uid).collection("authorizedApps").doc(clientId);
         const grant = await transaction.get(grantRef);
-        if (!grant.exists || grant.data()?.status !== "pending") throw new Error("invalid_grant");
+        if (!grant.exists || !["pending", "active"].includes(String(grant.data()?.status))) throw new Error("invalid_grant");
         transaction.update(codeRef, { used: true, usedAt: FieldValue.serverTimestamp() });
         transaction.update(grantRef, { status: "active", updatedAt: FieldValue.serverTimestamp() });
         return { uid: data.uid as string, scopes: (data.scopes || []) as string[] };

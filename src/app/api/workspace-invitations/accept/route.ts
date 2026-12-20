@@ -24,7 +24,10 @@ export async function POST(request: Request) {
 
     const tokenHash = createHash("sha256").update(token).digest("hex");
     const db = getAdminDb();
-    // Invitation documents are keyed by the SHA-256 token hash. Query the\n    // collection-group document name directly instead of filtering a custom\n    // tokenHash field, which requires a manually-created collection-group index.\n    const matches = await db.collectionGroup("invitations").where(FieldPath.documentId(), "==", tokenHash).limit(1).get();
+    // Invitation documents are keyed by the SHA-256 token hash. Query the
+    // collection-group document name directly instead of filtering a custom
+    // tokenHash field, which requires a manually-created collection-group index.
+    const matches = await db.collectionGroup("invitations").where(FieldPath.documentId(), "==", tokenHash).limit(1).get();
     if (matches.empty) return Response.json({ error: "This invitation is invalid, expired or already used." }, { status: 404 });
 
     const inviteRef = matches.docs[0].ref;

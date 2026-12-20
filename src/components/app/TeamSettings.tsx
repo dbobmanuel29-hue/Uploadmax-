@@ -44,10 +44,13 @@ export function TeamPage() {
   async function loadTeam(currentUser: User, preferredId?: string) {
     const token = await currentUser.getIdToken();
     const data = await requestJson("/api/workspaces", token);
+    const profileData = await requestJson("/api/profile", token);
     const active = (data.workspaces || []).filter((item: WorkspaceItem) => item.status === "active");
     setWorkspaces(active);
-    const nextId = preferredId && active.some((item: WorkspaceItem) => item.id === preferredId)
-      ? preferredId : workspaceId && active.some((item: WorkspaceItem) => item.id === workspaceId)
+    const defaultId = typeof profileData.profile?.defaultWorkspaceId === "string" ? profileData.profile.defaultWorkspaceId : "";
+    const preferred = preferredId || defaultId;
+    const nextId = preferred && active.some((item: WorkspaceItem) => item.id === preferred)
+      ? preferred : workspaceId && active.some((item: WorkspaceItem) => item.id === workspaceId)
         ? workspaceId : active[0]?.id || "";
     setWorkspaceId(nextId);
     if (!nextId) { setMembers([]); setInvitations([]); return; }

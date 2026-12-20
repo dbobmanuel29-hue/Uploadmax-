@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { getFirebaseAuth } from "@/lib/firebase/client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, ArrowRight, BarChart3, Bell, CalendarDays, Code2, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Command, CreditCard, FileBarChart2, FileCheck2, FilePenLine, FolderOpen, Hash, Home, Inbox, LayoutDashboard, LogOut, Megaphone, Menu, MessageCircle, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, ShieldCheck, Sparkles, UsersRound, WandSparkles, X, type LucideIcon } from "lucide-react";
+import { Activity, ArrowLeft, ArrowRight, BarChart3, Bell, CalendarDays, Code2, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Command, CreditCard, FileBarChart2, FileCheck2, FilePenLine, FolderOpen, Hash, Home, Inbox, LayoutDashboard, LogOut, Megaphone, Menu, MessageCircle, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, ShieldCheck, Sparkles, UsersRound, WandSparkles, X, type LucideIcon } from "lucide-react";
 import { Avatar, Badge, Brand } from "@/components/ui";
 import { useNotificationCenter } from "@/components/providers";
 import dynamic from "next/dynamic";

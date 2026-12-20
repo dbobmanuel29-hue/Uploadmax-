@@ -20,6 +20,14 @@ export async function GET(request: Request) {
         email: item.email,
         role: item.role,
         status: item.status,
+        inviteUrl: typeof item.token === "string" && item.token
+          ? (() => {
+              const origin = process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
+              const url = new URL("/auth/accept-invite", origin);
+              url.searchParams.set("token", item.token);
+              return url.toString();
+            })()
+          : null,
         expiresAt: item.expiresAt?.toDate?.()?.toISOString?.() ?? null,
         createdAt: item.createdAt?.toDate?.()?.toISOString?.() ?? null,
       };
@@ -60,6 +68,9 @@ export async function POST(request: Request) {
     batch.create(inviteRef, {
       workspaceId,
       tokenHash,
+      // Kept server-side only so workspace admins can copy the same active link again.
+      // Firestore client rules deny all direct access to invitation documents.
+      token,
       email,
       role,
       status: "pending",

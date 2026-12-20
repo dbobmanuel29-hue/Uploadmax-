@@ -144,3 +144,36 @@ export async function POST(request: Request) {
     return Response.json({ error: message }, { status: message === "Authentication required." ? 401 : 400 });
   }
 }
+
+export async function PATCH(request: Request) {
+  if (!isFirebaseAdminConfigured()) {
+    return Response.json({ error: "Firebase server credentials are not configured." }, { status: 503 });
+  }
+
+  try {
+    const user = await verifyRequestUser(request);
+    const body = await request.json().catch(() => ({}));
+    const workspaceId = typeof body.workspaceId === "string" ? body.workspaceId : "";
+    if (!workspaceId || workspaceId.length > 128) {
+      return Response.json({ error: "Choose a valid workspace." }, { status: 400 });
+    }
+
+    const db = getAdminDb();
+    const workspaceRef = db.collection("workspaces").doc(workspaceId);
+    const memberRef = workspaceRef.collection("members").doc(user.uid);
+    const [workspaceSnapshot, memberSnapshot] = await Promise.all([workspaceRef.get(), memberRef.get()]);
+    if (!workspaceSnapshot.exists) return Response.json({ error: "Workspace not found." }, { status: 404 });
+    if (!memberSnapshot.exists || memberSnapshot.data()?.status !== "active") {
+      return Response.json({ error: "You are not an active member of this workspace." }, { status: 403 });
+    }
+
+    await db.collection("users").doc(user.uid).set({
+      defaultWorkspaceId: workspaceId,
+      updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+    return Response.json({ ok: true, defaultWorkspaceId: workspaceId }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unable to switch workspace.";
+    return Response.json({ error: message }, { status: message === "Authentication required." ? 401 : 400 });
+  }
+}

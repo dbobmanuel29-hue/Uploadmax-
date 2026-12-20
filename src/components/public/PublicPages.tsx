@@ -136,5 +136,5 @@ function Status() {
 }
 
 export default function PublicPage({slug}:{slug:Slug}) {
-  return <div className="marketing"><SiteHeader active={`/${slug}`}/><main><PageHero slug={slug}/>{slug==="about"&&<About/>}{slug==="features"&&<Features/>}{slug==="pricing"&&<Pricing/>}{slug==="help"&&<Help/>}{slug==="faq"&&<FAQ/>}{(slug==="privacy"||slug==="terms"||slug==="cookies")&&<Legal slug={slug} />}{slug==="status"&&<Status/>}<PublicSupplement slug={slug}/></main><SiteFooter/></div>;
+  return <div className="marketing"><SiteHeader active={`/${slug}`}/><main id="main-content" tabIndex={-1}><PageHero slug={slug}/>{slug==="about"&&<About/>}{slug==="features"&&<Features/>}{slug==="pricing"&&<Pricing/>}{slug==="help"&&<Help/>}{slug==="faq"&&<FAQ/>}{(slug==="privacy"||slug==="terms"||slug==="cookies")&&<Legal slug={slug} />}{slug==="status"&&<Status/>}<PublicSupplement slug={slug}/></main><SiteFooter/></div>;
 }

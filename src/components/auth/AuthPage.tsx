@@ -137,7 +137,7 @@ export default function AuthPage({ step }: { step: AuthStep }) {
         await saveProfile(credential.user, name.trim());
         await sendEmailVerification(credential.user);
         toast("Account created", "Check your inbox for the verification link.", "success");
-        router.push("/auth/verify-email");
+        router.push(`/auth/verify-email?redirect=${encodeURIComponent(postAuthDestination)}`);
       } else if (step === "sign-in") {
         const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
         await saveProfile(credential.user, credential.user.displayName || "");

@@ -25,7 +25,7 @@ export function TeamPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [inviteUrl, setInviteUrl] = useState("");
+  const [inviteUrl, setInviteUrl] = useState("");\n  const [newWorkspaceName, setNewWorkspaceName] = useState("");\n  const [creatingWorkspace, setCreatingWorkspace] = useState(false);
   const selectedWorkspace = workspaces.find(item => item.id === workspaceId);
   const canManage = selectedWorkspace?.role === "owner" || selectedWorkspace?.role === "admin";
   const isOwner = selectedWorkspace?.role === "owner";
@@ -76,6 +76,27 @@ export function TeamPage() {
   // loadTeam intentionally runs on initial auth and explicit refreshes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  async function createWorkspace(event: FormEvent) {
+    event.preventDefault();
+    if (!user || newWorkspaceName.trim().length < 2) return;
+    setCreatingWorkspace(true); setError("");
+    try {
+      const token = await user.getIdToken();
+      const data = await requestJson("/api/workspaces", token, {
+        method: "POST", body: JSON.stringify({ name: newWorkspaceName.trim() }),
+      });
+      const workspace = data.workspace as WorkspaceItem | undefined;
+      if (!workspace?.id) throw new Error("The workspace was created but its ID was not returned.");
+      await requestJson("/api/workspaces", token, {
+        method: "PATCH", body: JSON.stringify({ workspaceId: workspace.id }),
+      });
+      toast("Workspace created", "Your new workspace is ready.", "success");
+      window.location.reload();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not create this workspace.");
+    } finally { setCreatingWorkspace(false); }
+  }
 
   async function refresh(preferredId?: string) {
     if (!user) return;
@@ -157,6 +178,11 @@ export function TeamPage() {
           {workspaces.length ? workspaces.map(item => <option key={item.id} value={item.id}>{item.name} · {item.role}</option>) : <option value="">No workspace found</option>}
         </select>
       </section>
+      <form onSubmit={createWorkspace} className="panel flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+        <div className="min-w-0 flex-1"><label htmlFor="new-workspace-name" className="text-[11px] font-bold">Create another workspace</label><p className="mt-1 text-[10px] text-muted">Separate teams can have their own members and access roles.</p></div>
+        <input id="new-workspace-name" className="input sm:max-w-[240px]" value={newWorkspaceName} onChange={event => setNewWorkspaceName(event.target.value)} placeholder="e.g. Brand Studio" maxLength={60} minLength={2}/>
+        <button type="submit" className="btn btn-outline" disabled={creatingWorkspace || newWorkspaceName.trim().length < 2}>{creatingWorkspace ? "Creating…" : "Create workspace"}</button>
+      </form>
       {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-[11px] text-red-700">{error}</p>}
       {loading ? <div className="panel p-6 text-[12px] text-muted">Loading workspace members…</div> : !workspaceId ? <div className="panel p-6"><EmptyState icon={UsersRound} title="No workspace available" description="Complete account setup or accept a workspace invitation to see your team here."/></div> : <>
         <section className="panel p-5 sm:p-6">

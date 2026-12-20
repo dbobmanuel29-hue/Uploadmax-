@@ -30,6 +30,8 @@ async function authenticate(request: Request) {
     if (!family.exists || family.data()?.active !== true) return null;
     const client = await db.collection("oauthClients").doc(String(data.clientId)).get();
     if (!client.exists || client.data()?.status !== "active") return null;
+    const grant = await db.collection("users").doc(String(data.uid)).collection("authorizedApps").doc(String(data.clientId)).get();
+    if (!grant.exists || grant.data()?.status !== "active") return null;
     return { uid: String(data.uid), scopes: (data.scopes || []) as string[] };
   }
   return null;

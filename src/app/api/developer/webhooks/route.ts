@@ -1,9 +1,9 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";\nimport { lookup } from "node:dns/promises";\nimport { isIP } from "node:net";
 import { NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminDb, verifyRequestUser } from "@/lib/firebase/admin";
 export const runtime = "nodejs";
-const allowedEvents = new Set(["media.created", "workspace.updated"]);
+const allowedEvents = new Set(["media.created", "workspace.updated"]);\nfunction isPrivateAddress(ip: string) {\n  if (ip.includes(":")) { const value = ip.toLowerCase(); return value === "::1" || value === "::" || value.startsWith("fc") || value.startsWith("fd") || value.startsWith("fe80:") || value.startsWith("::ffff:127.") || value.startsWith("::ffff:10.") || value.startsWith("::ffff:192.168."); }\n  const parts = ip.split(".").map(Number);\n  return parts.length !== 4 || parts[0] === 0 || parts[0] === 10 || parts[0] === 127 || parts[0] >= 224 || (parts[0] === 169 && parts[1] === 254) || (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) || (parts[0] === 192 && parts[1] === 168);\n}
 export async function GET(request: Request) {
   try {
     const user = await verifyRequestUser(request);
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     const events = Array.isArray(body.events) ? [...new Set(body.events.filter((event: unknown): event is string => typeof event === "string" && allowedEvents.has(event)))] : [];
     let parsed: URL;
     try { parsed = new URL(url); } catch { return NextResponse.json({ error: "Enter a valid HTTPS webhook URL." }, { status: 400 }); }
-    if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.hash) return NextResponse.json({ error: "Webhook destinations must use HTTPS and cannot contain credentials or fragments." }, { status: 400 });
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.hash) return NextResponse.json({ error: "Webhook destinations must use HTTPS and cannot contain credentials or fragments." }, { status: 400 });\n    try {\n      const addresses = isIP(parsed.hostname) ? [{ address: parsed.hostname }] : await lookup(parsed.hostname, { all: true, verbatim: true });\n      if (!addresses.length || addresses.some(item => isPrivateAddress(item.address))) return NextResponse.json({ error: "Webhook destination must resolve to a public internet address." }, { status: 400 });\n    } catch { return NextResponse.json({ error: "Webhook destination hostname could not be verified." }, { status: 400 }); }
     if (!events.length) return NextResponse.json({ error: "Select at least one supported event." }, { status: 400 });
     const secret = `pm_whsec_${randomBytes(32).toString("base64url")}`;
     const ref = getAdminDb().collection("developerWebhooks").doc();

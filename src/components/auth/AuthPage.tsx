@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { createUserWithEmailAndPassword, reload, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, updateProfile } from "firebase/auth";
+import { browserLocalPersistence, browserSessionPersistence, createUserWithEmailAndPassword, reload, sendEmailVerification, sendPasswordResetEmail, setPersistence, signInWithEmailAndPassword, signInWithPopup, updateProfile } from "firebase/auth";
 import { getFirebaseAuth, getGoogleProvider, isFirebaseClientConfigured } from "@/lib/firebase/client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -67,6 +67,9 @@ export default function AuthPage({ step }: { step: AuthStep }) {
     setLoading(true);
     try {
       const auth = getFirebaseAuth();
+      // Keep the signed-in session across browser restarts when Remember me is enabled.
+      // Session-only persistence is available when the user leaves it unchecked.
+      await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
       if (step === "sign-up") {
         const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
         await updateProfile(credential.user, { displayName: name.trim() });
@@ -113,7 +116,9 @@ export default function AuthPage({ step }: { step: AuthStep }) {
     try {
       // Complete Google authentication in this page so the user receives
       // an immediate, visible result instead of relying on redirect restoration.
-      const credential = await signInWithPopup(getFirebaseAuth(), getGoogleProvider());
+      const auth = getFirebaseAuth();
+      await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
+      const credential = await signInWithPopup(auth, getGoogleProvider());
       await saveProfile(credential.user, credential.user.displayName || "");
       router.replace("/app");
       router.refresh();

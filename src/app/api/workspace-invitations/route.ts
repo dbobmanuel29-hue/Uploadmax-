@@ -30,6 +30,7 @@ export async function POST(request: Request) {
     const expiresAt = Timestamp.fromMillis(Date.now() + 7 * 24 * 60 * 60 * 1000);
     await inviteRef.create({
       workspaceId,
+      tokenHash,
       email,
       role,
       status: "pending",

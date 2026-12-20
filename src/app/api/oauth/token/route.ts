@@ -69,6 +69,7 @@ export async function POST(request: Request) {
         return { uid: data.uid as string, scopes: (data.scopes || []) as string[] };
       });
     } catch { return errorResponse("Authorization code is invalid, expired or already used."); }
+    await db.collection("developerAuditLogs").add({ uid: identity.uid, action: "oauth.connected", targetId: clientId, scopes: identity.scopes, createdAt: FieldValue.serverTimestamp() });
     try { await dispatchDeveloperWebhook(identity.uid, "oauth.connected", { clientId, applicationName: client.data()?.name || "PostMax application", scopes: identity.scopes }); } catch {}
     return NextResponse.json(await storeTokens(db, identity.uid, clientId, identity.scopes, accessTokens), { headers: { "Cache-Control": "no-store", Pragma: "no-cache" } });
   }

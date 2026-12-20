@@ -68,6 +68,14 @@ export async function POST(request: Request) {
       expiresAt: Timestamp.fromMillis(Date.now() + 5 * 60 * 1000),
       used: false,
     });
+    await db.collection("users").doc(user.uid).collection("authorizedApps").doc(client.id).set({
+      clientId: client.id,
+      name: client.data()?.name || "PostMax application",
+      scopes: params.get("scope")!.split(/\s+/).filter(Boolean),
+      status: "active",
+      updatedAt: FieldValue.serverTimestamp(),
+      connectedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
     redirectUri.searchParams.set("code", code);
     if (params.get("state")) redirectUri.searchParams.set("state", params.get("state")!);
     return NextResponse.json({ redirectUrl: redirectUri.toString() });

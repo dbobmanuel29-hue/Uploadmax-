@@ -126,7 +126,7 @@ export async function DELETE(request: Request) {
 
       const timestamp = Math.floor(Date.now() / 1000);
       const params: Record<string, string> = { invalidate: "true", public_id: publicId, timestamp: String(timestamp) };
-      const toSign = Object.keys(params).sort().map(key => `${key}=${params[key]}`).join("&");
+      const toSign = Object.entries(params).sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => `${key}=${value}`).join("&");
       const signature = createHash("sha1").update(toSign + apiSecret).digest("hex");
       try {
         const cloudinaryResponse = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/destroy`, {

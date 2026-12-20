@@ -1,9 +1,33 @@
 import { createHash, randomBytes } from "node:crypto";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
-import { isWorkspaceRole, requireWorkspaceRole, workspaceErrorResponse, type WorkspaceRole } from "@/lib/firebase/workspaces";
+import { isWorkspaceRole, requireWorkspaceRole, workspaceErrorResponse } from "@/lib/firebase/workspaces";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+export async function GET(request: Request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const workspaceId = searchParams.get("workspaceId") || "";
+    const context = await requireWorkspaceRole(request, workspaceId, ["owner", "admin"]);
+    const snapshot = await context.workspaceRef.collection("invitations")
+      .where("status", "==", "pending").limit(100).get();
+    const invitations = snapshot.docs.map(doc => {
+      const item = doc.data();
+      return {
+        tokenHash: doc.id,
+        email: item.email,
+        role: item.role,
+        status: item.status,
+        expiresAt: item.expiresAt?.toDate?.()?.toISOString?.() ?? null,
+        createdAt: item.createdAt?.toDate?.()?.toISOString?.() ?? null,
+      };
+    });
+    return Response.json({ ok: true, invitations }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    return workspaceErrorResponse(error);
+  }
+}
 
 export async function POST(request: Request) {
   try {

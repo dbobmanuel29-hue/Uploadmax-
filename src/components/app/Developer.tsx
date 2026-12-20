@@ -109,7 +109,7 @@ export default function DeveloperPage() {
       const verifier = Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
       const challengeBytes = Array.from(new Uint8Array(digest), value => String.fromCharCode(value)).join("");
-      const challenge = btoa(challengeBytes).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+      const challenge = btoa(challengeBytes).split("+").join("-").split("/").join("_").replace(/=+$/g, "");
       const state = Array.from(crypto.getRandomValues(new Uint8Array(24)), value => value.toString(16).padStart(2, "0")).join("");
       const url = new URL("/oauth/authorize", window.location.origin);
       url.searchParams.set("client_id", app.id);

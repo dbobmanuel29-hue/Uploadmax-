@@ -71,13 +71,15 @@ export async function POST(request: Request) {
     const origin = new URL(request.url).origin;
     return NextResponse.json({ error: "A valid PostMax access token is required." }, { status: 401, headers: { "WWW-Authenticate": `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource"`, "Cache-Control": "no-store" } });
   }
-  if (auth.keyHash) { try { await getAdminDb().collection("developerApiKeys").doc(auth.keyHash).update({ lastUsedAt: new Date() }); } catch {} }\n  if (!(await enforceRateLimit(auth.uid, auth.appId))) {
+  if (auth.keyHash) { try { await getAdminDb().collection("developerApiKeys").doc(auth.keyHash).update({ lastUsedAt: new Date() }); } catch {} }
+  if (!(await enforceRateLimit(auth.uid, auth.appId))) {
     return NextResponse.json({ error: "PostMax developer API rate limit exceeded. Try again in one minute." }, { status: 429, headers: { "Retry-After": "60", "Cache-Control": "no-store" } });
   }
   let body: { id?: unknown; method?: string; params?: Record<string, unknown> };
   try { body = await request.json(); } catch { return fail(null, -32700, "Invalid JSON."); }
   const id = body.id;
-  const method = body.method || "";\n  const startedAt = Date.now();
+  const method = body.method || "";
+  const startedAt = Date.now();
 
   if (method === "initialize") {
     return rpc(id, {
@@ -118,7 +120,8 @@ export async function POST(request: Request) {
         const data = doc.data();
         return { id: doc.id, name: data.name || data.originalFilename || "Untitled media", type: data.resourceType || data.type || "unknown", format: data.format || null, bytes: data.bytes || null, url: data.secureUrl || data.url || null };
       });
-      await getAdminDb().collection("developerApiUsage").add({ uid: auth.uid, appId: auth.appId, endpoint: "/api/mcp", method: "tools/call:postmax_list_media", outcome: "success", durationMs: Date.now() - startedAt, createdAt: new Date() });\n      return rpc(id, { content: [{ type: "text", text: JSON.stringify(items) }], structuredContent: { items }, isError: false });
+      await getAdminDb().collection("developerApiUsage").add({ uid: auth.uid, appId: auth.appId, endpoint: "/api/mcp", method: "tools/call:postmax_list_media", outcome: "success", durationMs: Date.now() - startedAt, createdAt: new Date() });
+      return rpc(id, { content: [{ type: "text", text: JSON.stringify(items) }], structuredContent: { items }, isError: false });
     }
     return fail(id, -32602, "Unknown tool.");
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import { AtSign, Bookmark, Camera, Heart, MessageCircle, MoreHorizontal, Music2, Play, Search, Send, Share2, ThumbsUp, UserPlus, Video as VideoIcon } from "lucide-react";
+import { Bookmark, Camera, Heart, MessageCircle, MoreHorizontal, Music2, Play, Search, Share2, ThumbsUp, UserPlus } from "lucide-react";
 import type { Platform } from "@/lib/types";
 
 type PreviewMedia = { id: string; url: string; kind: "image" | "video" };

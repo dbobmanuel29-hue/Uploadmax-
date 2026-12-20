@@ -12,6 +12,16 @@ function keyHash(value: string) {
   return createHash("sha256").update(value).digest("hex");
 }
 
+function normalizeRedirectUris(input: unknown): string[] {
+  if (!Array.isArray(input)) return [];
+  return [...new Set(
+    input
+      .filter((value): value is string => typeof value === "string")
+      .map(value => value.trim())
+      .filter(Boolean),
+  )].slice(0, 10);
+}
+
 export async function GET(request: Request) {
   try {
     const user = await verifyRequestUser(request);
@@ -42,8 +52,7 @@ export async function POST(request: Request) {
     if (body.action === "create-application") {
       const name = String(body.name || "").trim().slice(0, 70);
       const description = String(body.description || "").trim().slice(0, 240);
-      const rawRedirectUris = Array.isArray(body.redirectUris) ? body.redirectUris : [];
-      const redirectUris = [...new Set(rawRedirectUris.map((value: unknown) => String(value).trim()).filter(Boolean))].slice(0, 10);
+      const redirectUris = normalizeRedirectUris(body.redirectUris);
       for (const value of redirectUris) {
         let parsed: URL;
         try { parsed = new URL(value); } catch { return jsonError("Every redirect URI must be a valid absolute URL."); }
@@ -61,8 +70,7 @@ export async function POST(request: Request) {
 
     if (body.action === "update-redirect-uris") {
       const appId = String(body.applicationId || "");
-      const rawRedirectUris = Array.isArray(body.redirectUris) ? body.redirectUris : [];
-      const redirectUris = [...new Set(rawRedirectUris.map((value: unknown) => String(value).trim()).filter(Boolean))].slice(0, 10);
+      const redirectUris = normalizeRedirectUris(body.redirectUris);
       for (const value of redirectUris) {
         let parsed: URL;
         try { parsed = new URL(value); } catch { return jsonError("Every redirect URI must be a valid absolute URL."); }

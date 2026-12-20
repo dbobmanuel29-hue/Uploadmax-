@@ -36,7 +36,7 @@ export async function DELETE(request: Request) {
       matching.slice(offset, offset + 450).forEach(doc => batch.set(doc.ref, { active: false, revokedAt: FieldValue.serverTimestamp() }, { merge: true }));
       await batch.commit();
     }
-    await grantRef.delete();
+    await grantRef.set({ status: "revoked", revokedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     return NextResponse.json({ success: true });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to revoke this application." }, { status: 400 });

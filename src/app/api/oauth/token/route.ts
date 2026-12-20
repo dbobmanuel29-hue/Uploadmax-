@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
-import { FieldValue, Timestamp } from "firebase-admin/firestore";
+import { FieldValue, Timestamp, type Firestore } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebase/admin";
 
 export const runtime = "nodejs";
@@ -15,12 +15,12 @@ function issueTokens() {
     familyId: randomBytes(18).toString("base64url"),
   };
 }
-async function storeTokens(db: FirebaseFirestore.Firestore, uid: string, clientId: string, scopes: string[], tokens: ReturnType<typeof issueTokens>, familyId?: string) {
+async function storeTokens(db: Firestore, uid: string, clientId: string, scopes: string[], tokens: ReturnType<typeof issueTokens>, familyId?: string) {
   const family = familyId || tokens.familyId;
   const accessExpires = Date.now() + 60 * 60 * 1000;
   const refreshExpires = Date.now() + 30 * 24 * 60 * 60 * 1000;
   const batch = db.batch();
-  batch.set(db.collection("oauthTokenFamilies").doc(family), { uid, clientId, active: true, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  if (!familyId) batch.set(db.collection("oauthTokenFamilies").doc(family), { uid, clientId, active: true, createdAt: FieldValue.serverTimestamp() });
   batch.set(db.collection("oauthAccessTokens").doc(hash(tokens.access)), {
     uid, clientId, scopes, familyId: family, active: true,
     createdAt: FieldValue.serverTimestamp(), expiresAt: Timestamp.fromMillis(accessExpires),

@@ -84,7 +84,7 @@ export default function AssistantPage() {
           </div>
         </div> : messages.map((item, index) => <div key={index} className={`flex gap-3 ${item.role === "user" ? "justify-end" : "justify-start"}`}>
           {item.role === "model" && <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--surface-alt)] text-brand"><Bot size={16}/></span>}
-          <div className={`max-w-[ min(88%, 680px)] rounded-2xl px-4 py-3 text-[13px] leading-6 ${item.role === "user" ? "bg-brand text-white" : "border border-border bg-surface-alt text-strong"}`} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{item.text}</div>
+          <div className={`max-w-[min(88%,680px)] rounded-2xl px-4 py-3 text-[13px] leading-6 ${item.role === "user" ? "bg-brand text-white" : "border border-border bg-surface-alt text-strong"}`} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{item.text}</div>
           {item.role === "user" && <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border bg-surface text-muted"><UserRound size={15}/></span>}
         </div>)}
         {loading && <div className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--surface-alt)] text-brand"><Bot size={16}/></span><div className="rounded-2xl border border-border bg-surface-alt px-4 py-3 text-[12px] text-muted"><Loader2 size={14} className="mr-2 inline animate-spin"/>Thinking through that…</div></div>}

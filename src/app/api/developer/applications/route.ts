@@ -124,7 +124,6 @@ export async function PATCH(request: Request) {
       keys.docs.filter(doc => doc.data().appId === appId).forEach(doc => batch.update(doc.ref, { active: false, revokedAt: FieldValue.serverTimestamp() }));
       batch.update(ref, { status: "deleted", deletedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
       batch.set(db.collection("oauthClients").doc(appId), { status: "deleted" }, { merge: true });
-      batch.set(db.collection("oauthClients").doc(appId), { status: "deleted" }, { merge: true });
       await batch.commit();
       return NextResponse.json({ success: true });
     }

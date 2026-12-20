@@ -85,7 +85,7 @@ export default function AuthPage({ step }: { step: AuthStep }) {
       } else if (step === "sign-in") {
         const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
         await saveProfile(credential.user, credential.user.displayName || "");
-        router.push(credential.user.emailVerified ? postAuthDestination : "/auth/verify-email");
+        router.push(credential.user.emailVerified ? postAuthDestination : `/auth/verify-email?redirect=${encodeURIComponent(postAuthDestination)}`);
       } else if (step === "forgot-password") {
         await sendPasswordResetEmail(auth, email.trim());
         setSuccess(true);
@@ -110,7 +110,7 @@ export default function AuthPage({ step }: { step: AuthStep }) {
       await reload(user);
       if (!user.emailVerified) throw new Error("Your email is not verified yet. Open the verification link in your inbox, then try again.");
       await saveProfile(user, user.displayName || "");
-      router.push("/app");
+      router.push(postAuthDestination);
     } catch (reason) { setError(friendlyError(reason)); }
     finally { setLoading(false); }
   }

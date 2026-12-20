@@ -93,11 +93,16 @@ export default function DeveloperPage() {
     if (name === null) return;
     const description = window.prompt("Application description", app.description || "");
     if (description === null) return;
+    const redirectUrisText = window.prompt("OAuth callback URLs (one per line)", (app.redirectUris || []).join(String.fromCharCode(10)));
+    if (redirectUrisText === null) return;
     setBusy(true);
     try {
       const response = await fetch("/api/developer/applications", { method: "PATCH", headers: await authHeaders(), body: JSON.stringify({ action: "update-application", applicationId: app.id, name, description }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Application could not be updated.");
+      const redirectResponse = await fetch("/api/developer/applications", { method: "POST", headers: await authHeaders(), body: JSON.stringify({ action: "update-redirect-uris", applicationId: app.id, redirectUris: redirectUrisText.split(/\\r?\\n/).map(value => value.trim()).filter(Boolean) }) });
+      const redirectData = await redirectResponse.json();
+      if (!redirectResponse.ok) throw new Error(redirectData.error || "Callback URLs could not be updated.");
       await loadApps();
       toast("Application updated", "Your application details have been saved.", "success");
     } catch (error) { toast("Update failed", error instanceof Error ? error.message : "Please try again.", "error"); }

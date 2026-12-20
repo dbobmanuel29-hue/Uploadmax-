@@ -27,11 +27,11 @@ export function Providers({ children }: { children: ReactNode }) {
 
     // Register the lightweight cache worker only in production-capable browsers.
     if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("/sw.js").catch(() => {
-          // The site remains usable when service workers are unavailable.
-        });
-      }, { once: true });
+      const registerWorker = () => navigator.serviceWorker.register("/sw.js").catch(() => {
+        // The site remains usable when service workers are unavailable.
+      });
+      if (document.readyState === "complete") void registerWorker();
+      else window.addEventListener("load", registerWorker, { once: true });
     }
     return () => {
       window.removeEventListener("online", updateNetwork);
@@ -52,6 +52,11 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={{ toast }}>
       <NotificationContext.Provider value={{ notifications, markRead, markAllRead, removeNotification }}>
+        {showNetworkNotice && <div className="network-status" role="status" aria-live="polite">
+          <span className="network-status-dot" />
+          <span>{isOnline ? "Connection restored" : "You're offline. Previously visited pages and cached assets may still be available."}</span>
+          {isOnline && <button type="button" onClick={() => setShowNetworkNotice(false)} aria-label="Dismiss connection notice">Dismiss</button>}
+        </div>}
         {children}
       </NotificationContext.Provider>
       <div className="toast-stack" role="region" aria-label="Notifications">

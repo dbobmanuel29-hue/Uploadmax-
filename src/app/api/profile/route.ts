@@ -12,6 +12,7 @@ export async function POST(request: Request) {
     const displayName = typeof body.displayName === "string" ? body.displayName.trim().slice(0, 80) : user.name || "";
     const db = getAdminDb();
     const ref = db.collection("users").doc(user.uid);
+    const existing = await ref.get();
     await ref.set({
       uid: user.uid,
       email: user.email || null,
@@ -19,7 +20,7 @@ export async function POST(request: Request) {
       photoURL: user.picture || null,
       emailVerified: user.email_verified === true,
       updatedAt: FieldValue.serverTimestamp(),
-      createdAt: FieldValue.serverTimestamp(),
+      ...(existing.exists ? {} : { createdAt: FieldValue.serverTimestamp() }),
       accountStatus: "active",
       onboardingComplete: false,
     }, { merge: true });

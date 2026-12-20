@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { browserLocalPersistence, browserSessionPersistence, createUserWithEmailAndPassword, reload, sendEmailVerification, sendPasswordResetEmail, setPersistence, signInWithEmailAndPassword, signInWithPopup, updateProfile } from "firebase/auth";
+import { onAuthStateChanged, browserLocalPersistence, browserSessionPersistence, createUserWithEmailAndPassword, reload, sendEmailVerification, sendPasswordResetEmail, setPersistence, signInWithEmailAndPassword, signInWithPopup, updateProfile } from "firebase/auth";
 import { getFirebaseAuth, getGoogleProvider, isFirebaseClientConfigured } from "@/lib/firebase/client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";

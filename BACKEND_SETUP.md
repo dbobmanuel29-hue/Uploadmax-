@@ -34,6 +34,37 @@ Do not create another Firebase project for this existing application.
 
 These items are implemented in code but still require a successful production deployment and end-to-end verification.
 
+## Multi-workspace and team access foundation
+
+The repository now includes authenticated server routes for workspace and membership operations:
+
+- `GET /api/workspaces` — list workspaces for the signed-in user.
+- `POST /api/workspaces` — create a workspace; the creator becomes its owner.
+- `PATCH /api/workspaces` — set the user's default workspace after verifying active membership.
+- `GET /api/workspace-members?workspaceId=...` — list members. Any active member can view the list.
+- `PATCH /api/workspace-members` — change a member's role. Only owners and admins can do this; only the owner can grant or change administrator access.
+- `DELETE /api/workspace-members` — remove a member. Owners and admins can remove lower roles; only the owner can remove an administrator. The owner cannot be removed.
+- `GET /api/workspace-invitations?workspaceId=...` — list pending invitations for owners/admins.
+- `POST /api/workspace-invitations` — create a seven-day invitation link for a valid email and non-owner role.
+- `DELETE /api/workspace-invitations` — revoke a pending invitation using its token hash.
+- `POST /api/workspace-invitations/accept` — accept an invitation while signed in with the matching verified email address.
+
+### Workspace role boundaries
+
+| Role | View workspace and members | Manage members | Workspace owner controls |
+|---|---:|---:|---:|
+| Owner | Yes | Yes, including admins | Full |
+| Admin | Yes | Yes, except owner/admin access | No |
+| Manager | Yes | No | No |
+| Editor | Yes | No | No |
+| Viewer | Yes | No | No |
+
+The shared server authorization helper checks the Firebase ID token, workspace existence, active membership, and allowed role on every protected team route. Firestore Admin SDK calls bypass Firestore rules, so these server checks are essential.
+
+**Invitation delivery limitation:** Email delivery is not connected yet. The invitation endpoint returns a private link for the owner/admin to copy and share. The invitation token is stored as a SHA-256 hash, expires after seven days, and can only be accepted by a signed-in account whose verified email matches the invitation.
+
+**Frontend limitation:** These endpoints establish the backend foundation. The existing team-management and onboarding screens have not yet been wired to these APIs. Do not describe team invitations or workspace switching as fully available in the live UI until that integration and production testing are complete.
+
 ## Vercel environment variables
 
 Set values for the appropriate Preview and Production environments in Vercel.

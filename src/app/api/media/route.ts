@@ -49,8 +49,9 @@ export async function POST(request: Request) {
     let parsedUrl: URL;
     try { parsedUrl = new URL(secureUrl); } catch { return Response.json({ error: "Invalid media URL." }, { status: 400 }); }
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
-    if (parsedUrl.protocol !== "https:" || parsedUrl.hostname !== "res.cloudinary.com" || !cloudName || !parsedUrl.pathname.startsWith("/" + cloudName + "/")) {
-      return Response.json({ error: "Only secure Cloudinary media URLs can be saved." }, { status: 400 });
+    const expectedPathPrefix = `/${cloudName}/${resourceType}/upload/v${version}/${publicId}.`;
+    if (parsedUrl.protocol !== "https:" || parsedUrl.hostname !== "res.cloudinary.com" || !cloudName || !parsedUrl.pathname.startsWith(expectedPathPrefix)) {
+      return Response.json({ error: "The Cloudinary URL does not match the verified upload." }, { status: 400 });
     }
 
     const apiSecret = process.env.CLOUDINARY_API_SECRET;

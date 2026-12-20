@@ -1,49 +1,78 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, ArrowRight, CalendarDays, Check, CheckCircle2, ChevronRight, CircleUserRound, Clock3, Globe2, Layers3, Plus, ShieldCheck, Sparkles, UsersRound, WandSparkles } from "lucide-react";
-import { Brand, DemoBanner, PlatformIcon } from "@/components/ui";
-import { useToast } from "@/components/providers";
-import type { Platform } from "@/lib/types";
+import { useEffect, useState } from "react";
+import { onAuthStateChanged, type User } from "firebase/auth";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Check, LoaderCircle, Sparkles } from "lucide-react";
+import { Brand } from "@/components/ui";
+import { getFirebaseAuth } from "@/lib/firebase/client";
 
-const steps = ["Welcome", "Your role", "Your goals", "Platforms", "Connections", "Workspace", "Invite team", "Preferences", "Ready to go"];
-const roles = [{ title: "Creator", desc: "Build a presence that feels like you.", icon: CircleUserRound }, { title: "Business", desc: "Make your brand part of the conversation.", icon: Layers3 }, { title: "Agency", desc: "Keep every client and campaign in sync.", icon: UsersRound }, { title: "Social media manager", desc: "Bring your whole workflow together.", icon: CalendarDays }];
-const goals = ["Plan & schedule content", "Grow my audience", "Collaborate with a team", "Understand my performance", "Organize my media", "Manage conversations"];
-const platforms: Platform[] = ["Instagram", "TikTok", "Facebook", "YouTube", "LinkedIn", "X"];
+const roles = ["Creator", "Business", "Agency", "Social media manager"];
+const goals = ["Plan & schedule content", "Grow my audience", "Organize my media", "Understand performance", "Manage conversations", "Collaborate with a team"];
+const platforms = ["Instagram", "TikTok", "Facebook", "YouTube", "LinkedIn", "X"];
 
 export default function Onboarding() {
-  const { toast } = useToast();
-  const [step, setStep] = useState(0);
-  const [role, setRole] = useState("");
-  const [selectedGoals, setSelectedGoals] = useState<string[]>([]);
-  const [selectedPlatforms, setSelectedPlatforms] = useState<Platform[]>([]);
-  const [workspace, setWorkspace] = useState("");
-  const [invites, setInvites] = useState("");
-  const [timezone, setTimezone] = useState("America/New_York");
-  const [digest, setDigest] = useState(true);
-  const toggleGoal = (value: string) => setSelectedGoals(current => current.includes(value) ? current.filter(v => v !== value) : [...current, value]);
-  const togglePlatform = (value: Platform) => setSelectedPlatforms(current => current.includes(value) ? current.filter(v => v !== value) : [...current, value]);
-  function next() { if (step === 1 && !role) { toast("Choose your account type", "Pick the option that fits you best to continue.", "error"); return; } if (step === 5 && !workspace.trim()) { toast("Name your workspace", "Enter a workspace name to continue.", "error"); return; } setStep(s => Math.min(s + 1, steps.length - 1)); }
-  return <div className="min-h-screen bg-canvas"><header className="border-b border-border bg-surface"><div className="mx-auto flex h-[72px] max-w-[1100px] items-center justify-between px-5"><Brand/><div className="flex items-center gap-3"><span className="hidden text-[11px] font-bold text-muted sm:block">Onboarding preview</span><Link href="/app" className="text-[11px] font-bold text-muted hover:text-heading">Skip to demo</Link></div></div></header><main className="mx-auto max-w-[1100px] px-5 pb-20 pt-11"><div className="grid gap-12 lg:grid-cols-[260px_1fr]"><aside className="hidden lg:block"><div className="sticky top-12"><div className="eyebrow">YOUR FIRST STEPS</div><h2 className="mt-4 font-display text-[25px] font-extrabold leading-tight tracking-[-.05em]">A little setup. A lot of possibility.</h2><p className="mt-3 text-[12px] leading-[1.75] text-muted">Make this space yours, one easy step at a time. You can always adjust things later.</p><div className="mt-9 space-y-0">{steps.map((item, index) => <button type="button" key={item} onClick={() => setStep(index)} className={`flex w-full items-center gap-3 border-l-2 px-4 py-3 text-left text-[12px] font-bold transition-colors ${index === step ? "border-[#367852] text-heading" : index < step ? "border-[#b1d0b4] text-muted" : "border-border text-muted"}`}><span className={`grid h-6 w-6 place-items-center rounded-full text-[10px] ${index === step ? "bg-[#246b49] text-white" : index < step ? "bg-[#e2f0e1] text-[#367852]" : "bg-[var(--surface-alt)]"}`}>{index < step ? <Check size={13}/> : index + 1}</span>{item}</button>)}</div></div></aside><div className="min-w-0"><div className="mb-7 flex items-center gap-3"><div className="h-[5px] flex-1 overflow-hidden rounded-full bg-[var(--soft)]"><div className="h-full rounded-full bg-[#3c855b] transition-all duration-300" style={{ width: `${((step + 1) / steps.length) * 100}%` }}/></div><span className="text-[11px] font-bold text-muted">{step + 1} / {steps.length}</span></div><div key={step} className="panel page-enter min-h-[480px] p-6 sm:p-10"><div className="mb-7"><span className="text-[10px] font-extrabold tracking-[.13em] text-[#5c9167]">STEP {String(step + 1).padStart(2, "0")} / {steps.length}</span>
-    {step === 0 && <><h1 className="mt-3 font-display text-[30px] font-extrabold tracking-[-.055em] sm:text-[38px]">Welcome to your next chapter.</h1><p className="mt-3 max-w-[560px] text-[13px] leading-[1.8] text-muted">A home for your best ideas is waiting. Let&apos;s tailor your workspace to the way you work.</p></>}
-    {step === 1 && <><h1 className="mt-3 font-display text-[30px] font-extrabold tracking-[-.055em]">What describes you best?</h1><p className="mt-2 text-[13px] text-muted">We&apos;ll shape your experience around your work.</p></>}
-    {step === 2 && <><h1 className="mt-3 font-display text-[30px] font-extrabold tracking-[-.055em]">What brings you here?</h1><p className="mt-2 text-[13px] text-muted">Pick as many as you like. There are no wrong answers.</p></>}
-    {step === 3 && <><h1 className="mt-3 font-display text-[30px] font-extrabold tracking-[-.055em]">Where do you show up?</h1><p className="mt-2 text-[13px] text-muted">Choose the platforms you work with today or hope to use soon.</p></>}
-    {step === 4 && <><h1 className="mt-3 font-display text-[30px] font-extrabold tracking-[-.055em]">Bring your channels together.</h1><p className="mt-2 text-[13px] text-muted">Live connections require official platform authorization. Explore the interface for now.</p></>}
-    {step === 5 && <><h1 className="mt-3 font-display text-[30px] font-extrabold tracking-[-.055em]">Give your space a name.</h1><p className="mt-2 text-[13px] text-muted">This is where your ideas, people, and channels will come together.</p></>}
-    {step === 6 && <><h1 className="mt-3 font-display text-[30px] font-extrabold tracking-[-.055em]">Good work grows together.</h1><p className="mt-2 text-[13px] text-muted">Invite your teammates when you&apos;re ready. No invitations are sent in this demo.</p></>}
-    {step === 7 && <><h1 className="mt-3 font-display text-[30px] font-extrabold tracking-[-.055em]">Make it feel like you.</h1><p className="mt-2 text-[13px] text-muted">A couple of preferences to make your days run smoother.</p></>}
-    {step === 8 && <><h1 className="mt-3 font-display text-[30px] font-extrabold tracking-[-.055em]">You&apos;re all set to explore.</h1><p className="mt-2 text-[13px] text-muted">Your sample workspace is ready. Let&apos;s see what&apos;s possible.</p></>}
-  </div>
-  {step === 0 && <div className="rounded-[14px] bg-[#e7f0e4] p-6 sm:p-8"><span className="grid h-12 w-12 place-items-center rounded-xl bg-white text-[#397954]"><Sparkles size={24}/></span><h2 className="mt-5 font-display text-[22px] font-extrabold tracking-[-.04em] text-[#1f4d37]">Your ideas have a new home.</h2><p className="mt-2 max-w-[440px] text-[12px] leading-[1.75] text-[#51725b]">Plan a little further. Create a little freer. Bring everyone along.</p><div className="mt-6 flex flex-wrap gap-2">{["Plan", "Create", "Collaborate", "Grow"].map(v => <span key={v} className="rounded-full border border-[#c9dfc9] px-3 py-1.5 text-[10px] font-bold text-[#346449]">{v}</span>)}</div><div className="mt-6 grid gap-2 sm:grid-cols-3">{[{ icon: CalendarDays, title: "A calmer calendar", text: "See posts, drafts, and campaigns together." }, { icon: UsersRound, title: "Room for your people", text: "Feedback and approvals, right beside the work." }, { icon: Sparkles, title: "Ideas on tap", text: "Start from a spark, then make it unmistakably yours." }].map(item => <div key={item.title} className="rounded-xl bg-white/70 p-4 transition-transform duration-300 hover:-translate-y-1"><item.icon size={18} className="text-[#397954]" /><b className="mt-3 block text-[11px] text-[#214c36]">{item.title}</b><p className="mt-1 text-[10px] leading-relaxed text-[#66806e]">{item.text}</p></div>)}</div></div>}
-  {step === 1 && <div className="grid gap-3 sm:grid-cols-2">{roles.map(item => <button type="button" key={item.title} onClick={() => setRole(item.title)} className={`flex min-h-[123px] flex-col items-start rounded-xl border p-5 text-left transition-colors ${role === item.title ? "border-[#4b9565] bg-[var(--soft)]" : "border-border hover:border-[#a9c9af]"}`}><span className="flex w-full items-center justify-between"><item.icon size={23} className="text-brand"/>{role === item.title && <CheckCircle2 size={18} className="text-[#448f5d]"/>}</span><b className="mt-4 text-[13px]">{item.title}</b><span className="mt-1 text-[11px] text-muted">{item.desc}</span></button>)}</div>}
-  {step === 2 && <div className="grid gap-2 sm:grid-cols-2">{goals.map(goal => <button type="button" key={goal} onClick={() => toggleGoal(goal)} className={`flex items-center gap-3 rounded-lg border px-4 py-3.5 text-left text-[12px] font-bold ${selectedGoals.includes(goal) ? "border-[#5b9a6d] bg-[var(--soft)]" : "border-border hover:border-[#9bbba1]"}`}><span className={`grid h-5 w-5 shrink-0 place-items-center rounded border ${selectedGoals.includes(goal) ? "border-[#437e59] bg-[#437e59] text-white" : "border-border"}`}>{selectedGoals.includes(goal) && <Check size={12}/>}</span>{goal}</button>)}</div>}
-  {step === 3 && <div className="grid gap-3 sm:grid-cols-3">{platforms.map(platform => <button type="button" key={platform} onClick={() => togglePlatform(platform)} className={`flex items-center justify-between gap-2 rounded-xl border p-4 text-[12px] font-bold ${selectedPlatforms.includes(platform) ? "border-[#5b9a6d] bg-[var(--soft)]" : "border-border hover:border-[#9bbba1]"}`}><span className="flex items-center gap-2"><PlatformIcon platform={platform} color/>{platform}</span>{selectedPlatforms.includes(platform) && <Check size={14} className="text-[#438759]"/>}</button>)}</div>}
-  {step === 4 && <div className="space-y-3"><DemoBanner compact>Official OAuth connections aren&apos;t wired up yet. No real account will be accessed.</DemoBanner>{(selectedPlatforms.length ? selectedPlatforms : platforms.slice(0, 4)).map(platform => <div className="flex items-center justify-between gap-3 rounded-xl border border-border p-4" key={platform}><div className="flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-lg bg-[var(--surface-alt)]"><PlatformIcon platform={platform} color/></span><span className="text-[12px] font-bold">{platform}<small className="mt-0.5 block text-[10px] font-normal text-muted">Not connected</small></span></div><button type="button" className="btn btn-outline btn-sm" onClick={() => toast("Connection unavailable", "Official platform OAuth and permissions are needed before accounts can be connected.", "info")}>Connect <ArrowRight size={12}/></button></div>)}</div>}
-  {step === 5 && <div className="max-w-[470px] space-y-5"><div className="field"><label htmlFor="workspace-name">Workspace name</label><input id="workspace-name" value={workspace} onChange={e => setWorkspace(e.target.value)} className="input !min-h-[46px]" placeholder="e.g. Studio North" maxLength={60}/><p className="text-[11px] text-muted">You can rename this anytime in settings.</p></div><div className="flex items-center gap-3 rounded-xl border border-border p-4"><span className="workspace-logo">{workspace.charAt(0).toUpperCase() || "S"}</span><span><b className="block text-[12px]">{workspace || "Your workspace"}</b><span className="text-[11px] text-muted">Your creative headquarters</span></span></div></div>}
-  {step === 6 && <div className="max-w-[470px]"><div className="field"><label htmlFor="invite-emails">Teammate email addresses</label><textarea id="invite-emails" value={invites} onChange={e => setInvites(e.target.value)} className="textarea" placeholder="alex@example.com, jordan@example.com"/><p className="text-[11px] text-muted">Separate addresses with commas. No emails are sent in this preview.</p></div><div className="mt-5 rounded-xl bg-[var(--surface-alt)] p-4 text-[12px] text-muted"><UsersRound size={19} className="mb-2 text-brand"/>You can add or manage teammates later in the Team section.</div></div>}
-  {step === 7 && <div className="max-w-[470px] space-y-5"><div className="field"><label htmlFor="onboarding-timezone">Time zone</label><select id="onboarding-timezone" className="select" value={timezone} onChange={e => setTimezone(e.target.value)}><option value="America/New_York">Eastern Time (US)</option><option value="America/Los_Angeles">Pacific Time (US)</option><option value="Europe/London">London (UK)</option><option value="Europe/Paris">Central European Time</option><option value="Asia/Tokyo">Tokyo (Japan)</option></select></div><label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-border p-4"><span><b className="block text-[12px]">Weekly digest</b><span className="mt-1 block text-[11px] text-muted">A summary of what your team has been up to.</span></span><input type="checkbox" checked={digest} onChange={e => setDigest(e.target.checked)} className="accent-[#31724e]"/></label><div className="flex items-center gap-2 text-[11px] text-muted"><Globe2 size={15}/> Preferences shown here are local to this preview.</div></div>}
-  {step === 8 && <div className="rounded-xl bg-[#e8f2e7] px-6 py-9 text-center text-[#214c36]"><span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-white text-[#4b965f]"><Check size={28}/></span><h2 className="mt-5 font-display text-[23px] font-extrabold tracking-[-.04em]">Hello, {workspace || "creative friend"}.</h2><p className="mx-auto mt-2 max-w-[400px] text-[12px] leading-relaxed text-[#5e7d66]">This is a demonstration workspace. Your choices were not saved to an account, but there&apos;s plenty to explore.</p><Link href="/app" className="btn btn-primary mt-6">Enter sample workspace <ArrowRight size={15}/></Link></div>}
-  <div className="mt-9 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5"><div>{step > 0 ? <button type="button" className="btn btn-ghost" onClick={() => setStep(s => s - 1)}><ArrowLeft size={15}/> Back</button> : <Link className="btn btn-ghost" href="/auth/sign-up"><ArrowLeft size={15}/> Sign up</Link>}</div><div className="flex gap-2">{step > 0 && step < 8 && ![1, 5].includes(step) && <button type="button" className="btn btn-ghost" onClick={() => setStep(s => s + 1)}>Skip for now</button>}{step < 8 && <button type="button" className="btn btn-primary" onClick={next}>Continue <ArrowRight size={15}/></button>}{step === 8 && <Link href="/app" className="btn btn-primary">Explore workspace <ArrowRight size={15}/></Link>}</div></div></div><p className="mt-5 text-[11px] leading-relaxed text-muted">Onboarding is a local UI preview. No account or workspace is created.</p></div></div></main></div>;
+  const router = useRouter();
+  const [user, setUser] = useState<User | null>(null);
+  const [checking, setChecking] = useState(true);
+  const [workspaceName, setWorkspaceName] = useState("");
+  const [role, setRole] = useState("Creator");
+  const [selectedGoals, setSelectedGoals] = useState<string[]>(["Plan & schedule content"]);
+  const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    return onAuthStateChanged(getFirebaseAuth(), current => {
+      setUser(current);
+      setWorkspaceName(current ? (current.displayName ? current.displayName + "'s workspace" : "My workspace") : "");
+      setChecking(false);
+      if (!current) router.replace("/auth/sign-in");
+    });
+  }, [router]);
+
+  function toggle(value: string, values: string[], setter: (next: string[]) => void) {
+    setter(values.includes(value) ? values.filter(item => item !== value) : [...values, value]);
+  }
+
+  async function finish() {
+    if (!user) return;
+    if (workspaceName.trim().length < 2) { setError("Enter a workspace name with at least 2 characters."); return; }
+    setSaving(true); setError("");
+    try {
+      const token = await user.getIdToken();
+      const response = await fetch("/api/profile/onboarding", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ workspaceName, role, goals: selectedGoals, platforms: selectedPlatforms }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "We couldn't save your setup. Please try again.");
+      router.replace("/app");
+      router.refresh();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Something went wrong. Please try again.");
+    } finally { setSaving(false); }
+  }
+
+  if (checking) return <div className="grid min-h-screen place-items-center bg-canvas"><LoaderCircle className="animate-spin text-brand"/></div>;
+
+  return <main className="min-h-screen bg-canvas px-5 py-8">
+    <div className="mx-auto max-w-[760px]">
+      <header className="flex items-center justify-between"><Brand/><span className="text-[11px] font-semibold text-muted">Personal workspace setup</span></header>
+      <section className="panel mt-10 p-6 sm:p-10">
+        <div className="eyebrow"><Sparkles size={13}/> LET'S MAKE POSTMAX YOURS</div>
+        <h1 className="mt-4 font-display text-[30px] font-extrabold tracking-[-.05em] sm:text-[38px]">Welcome{user?.displayName ? `, ${user.displayName.split(" ")[0]}` : ""}.</h1>
+        <p className="mt-3 max-w-[560px] text-[13px] leading-relaxed text-muted">A few quick details will set up your own workspace. You can change these choices later.</p>
+        <div className="mt-8 space-y-7">
+          <div className="field"><label htmlFor="workspace-name">What should we call your workspace?</label><input id="workspace-name" className="input" maxLength={60} value={workspaceName} onChange={e => setWorkspaceName(e.target.value)} placeholder="e.g. Scott Creative Studio"/><p className="text-[11px] text-muted">This is your private home for posts, media and social channels.</p></div>
+          <div><label className="mb-3 block text-[12px] font-bold">What best describes you?</label><div className="grid gap-2 sm:grid-cols-2">{roles.map(item => <button type="button" key={item} onClick={() => setRole(item)} className={`rounded-xl border p-4 text-left text-[12px] font-bold ${role === item ? "border-[#4b9565] bg-[var(--soft)]" : "border-border hover:border-[#a9c9af]"}`}><span className="flex items-center justify-between">{item}{role === item && <Check size={15} className="text-brand"/>}</span></button>)}</div></div>
+          <div><label className="mb-3 block text-[12px] font-bold">What would you like to do with PostMax?</label><div className="grid gap-2 sm:grid-cols-2">{goals.map(item => <button type="button" key={item} onClick={() => toggle(item, selectedGoals, setSelectedGoals)} className={`flex items-center gap-2 rounded-lg border px-3 py-3 text-left text-[11px] font-semibold ${selectedGoals.includes(item) ? "border-[#4b9565] bg-[var(--soft)]" : "border-border"}`}><span className={`grid h-4 w-4 place-items-center rounded border ${selectedGoals.includes(item) ? "border-brand bg-brand text-white" : "border-border"}`}>{selectedGoals.includes(item) && <Check size={11}/>}</span>{item}</button>)}</div></div>
+          <div><label className="mb-3 block text-[12px] font-bold">Which platforms do you use? <span className="font-normal text-muted">(optional)</span></label><div className="flex flex-wrap gap-2">{platforms.map(item => <button type="button" key={item} onClick={() => toggle(item, selectedPlatforms, setSelectedPlatforms)} className={`rounded-full border px-4 py-2 text-[11px] font-semibold ${selectedPlatforms.includes(item) ? "border-[#4b9565] bg-[var(--soft)] text-brand" : "border-border text-muted"}`}>{item}</button>)}</div></div>
+        </div>
+        {error && <p role="alert" className="auth-error mt-6">{error}</p>}
+        <div className="mt-8 flex flex-col-reverse items-stretch justify-between gap-3 border-t border-border pt-6 sm:flex-row sm:items-center"><p className="text-[11px] text-muted">Signed in as {user?.email}</p><button type="button" onClick={finish} disabled={saving || !user} className="btn btn-primary">{saving ? <><LoaderCircle size={15} className="animate-spin"/> Saving your workspace...</> : <>Create my workspace <ArrowRight size={15}/></>}</button></div>
+      </section>
+    </div>
+  </main>;
 }

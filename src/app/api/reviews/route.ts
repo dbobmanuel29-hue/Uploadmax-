@@ -8,7 +8,7 @@ function reviewsCollection() {
   return getAdminDb().collection("publicReviews");
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   if (!isFirebaseAdminConfigured()) return Response.json({ reviews: [], average: 0, count: 0, configured: false });
   try {
     const snapshot = await reviewsCollection().orderBy("createdAt", "desc").limit(100).get();

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { FieldValue, Timestamp } from "firebase-admin/firestore";
+import { FieldPath, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { getAdminDb, isFirebaseAdminConfigured, verifyRequestUser } from "@/lib/firebase/admin";
 import { isWorkspaceRole } from "@/lib/firebase/workspaces";
 
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
 
     const tokenHash = createHash("sha256").update(token).digest("hex");
     const db = getAdminDb();
-    const matches = await db.collectionGroup("invitations").where("tokenHash", "==", tokenHash).limit(1).get();
+    // Invitation documents are keyed by the SHA-256 token hash. Query the\n    // collection-group document name directly instead of filtering a custom\n    // tokenHash field, which requires a manually-created collection-group index.\n    const matches = await db.collectionGroup("invitations").where(FieldPath.documentId(), "==", tokenHash).limit(1).get();
     if (matches.empty) return Response.json({ error: "This invitation is invalid, expired or already used." }, { status: 404 });
 
     const inviteRef = matches.docs[0].ref;

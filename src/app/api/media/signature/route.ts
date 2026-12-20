@@ -13,6 +13,9 @@ export async function POST(request: Request) {
 
   try {
     const user = await verifyRequestUser(request);
+    const body = await request.json().catch(() => ({}));
+    const resourceType = body.resourceType === "video" ? "video" : body.resourceType === "image" ? "image" : "";
+    if (!resourceType) return Response.json({ error: "Choose an image or video upload." }, { status: 400 });
     const timestamp = Math.floor(Date.now() / 1000);
     const publicId = "postmax/" + user.uid + "/" + randomUUID();
     // Sign only upload parameters. No eager transformations are applied, so the
@@ -31,8 +34,8 @@ export async function POST(request: Request) {
       timestamp,
       publicId,
       signature,
-      uploadUrl: `https://api.cloudinary.com/v1_1/${cloudName}/auto/upload`,
-      options: { overwrite: false, unique_filename: true, use_filename: true },
+      resourceType,
+      uploadUrl: `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`,
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to authorize this upload.";

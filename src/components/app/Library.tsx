@@ -34,19 +34,24 @@ export default function LibraryPage() {
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
-    const stop = onAuthStateChanged(getFirebaseAuth(), async user => {
-      if (!user) { setLoading(false); return; }
+    async function loadLibrary(user = getFirebaseAuth().currentUser) {
+      if (!user) { setAssets([]); setLoading(false); return; }
+      setLoading(true);
       try {
         const token = await user.getIdToken();
         const response = await fetch("/api/media", { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "Unable to load your media.");
         setAssets((result.assets || []).map((item: StoredAsset) => mapAsset(item)));
+        setSelectedIds([]);
       } catch (error) {
         toast("Media library unavailable", error instanceof Error ? error.message : "Please try again.", "error");
       } finally { setLoading(false); }
-    });
-    return () => stop();
+    }
+    const stop = onAuthStateChanged(getFirebaseAuth(), user => { void loadLibrary(user); });
+    const onWorkspaceChanged = () => { void loadLibrary(); };
+    window.addEventListener("postmax:workspace-changed", onWorkspaceChanged);
+    return () => { stop(); window.removeEventListener("postmax:workspace-changed", onWorkspaceChanged); };
   }, [toast]);
 
   function uploadFile(file: File, token: string): Promise<any> {

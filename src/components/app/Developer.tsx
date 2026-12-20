@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Activity, ArrowDownToLine, ArrowRight, BookOpen, Check, ChevronRight, Code2, Copy, ExternalLink, KeyRound, LockKeyhole, Plus, RefreshCw, Server, ShieldCheck, Sparkles, Trash2, Webhook, X } from "lucide-react";
-import { PageHeading, SectionHeading } from "@/components/ui";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Activity, BookOpen, Check, Code2, Copy, ExternalLink, KeyRound, LockKeyhole, Plus, RefreshCw, Server, ShieldCheck, Sparkles, Trash2, X } from "lucide-react";
+import { PageHeading } from "@/components/ui";
 import { getFirebaseAuth } from "@/lib/firebase/client";
 import { useToast } from "@/components/providers";
 
@@ -41,13 +41,13 @@ export default function DeveloperPage() {
       if (!response.ok) throw new Error(data.error || "Could not load applications.");
       setApps(data.applications || []);
     } catch (error) {
-      toast({ title: "Developer centre", description: error instanceof Error ? error.message : "Could not load applications.", variant: "error" });
+      toast("Developer centre", error instanceof Error ? error.message : "Could not load applications.", "error");
     } finally { setLoading(false); }
   }
 
   useEffect(() => { void loadApps(); }, []);
 
-  async function createApplication(event: React.FormEvent) {
+  async function createApplication(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     try {
@@ -56,9 +56,9 @@ export default function DeveloperPage() {
       if (!response.ok) throw new Error(data.error || "Application could not be created.");
       setAppName(""); setAppDescription(""); setShowCreate(false);
       await loadApps();
-      toast({ title: "Application created", description: "Your new application is ready for an API key." });
+      toast("Application created", "Your new application is ready for an API key.", "success");
     } catch (error) {
-      toast({ title: "Could not create application", description: error instanceof Error ? error.message : "Please try again.", variant: "error" });
+      toast("Could not create application", error instanceof Error ? error.message : "Please try again.", "error");
     } finally { setBusy(false); }
   }
 
@@ -71,7 +71,7 @@ export default function DeveloperPage() {
       setRevealedKey(data.key || ""); setNewKeyFor(null); setKeyLabel("Development key");
       await loadApps();
     } catch (error) {
-      toast({ title: "Could not create API key", description: error instanceof Error ? error.message : "Please try again.", variant: "error" });
+      toast("Could not create API key", error instanceof Error ? error.message : "Please try again.", "error");
     } finally { setBusy(false); }
   }
 
@@ -84,15 +84,15 @@ export default function DeveloperPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "The change could not be saved.");
       await loadApps();
-      toast({ title: action === "revoke-key" ? "API key revoked" : "Application deleted", description: "The change has been applied." });
+      toast(action === "revoke-key" ? "API key revoked" : "Application deleted", "The change has been applied.", "success");
     } catch (error) {
-      toast({ title: "Action failed", description: error instanceof Error ? error.message : "Please try again.", variant: "error" });
+      toast("Action failed", error instanceof Error ? error.message : "Please try again.", "error");
     } finally { setBusy(false); }
   }
 
   async function copy(value: string) {
     try { await navigator.clipboard.writeText(value); setCopied(true); window.setTimeout(() => setCopied(false), 1600); }
-    catch { toast({ title: "Copy unavailable", description: "Select and copy the value manually.", variant: "error" }); }
+    catch { toast("Copy unavailable", "Select and copy the value manually.", "error"); }
   }
 
   const tabs: { id: Tab; label: string; icon: typeof Code2 }[] = [
@@ -103,7 +103,7 @@ export default function DeveloperPage() {
   ];
 
   return <div className="space-y-6">
-    <PageHeading eyebrow="BUILD WITH POSTMAX" title="Developer centre" description="Create integrations, manage API credentials and connect compatible AI agents to your PostMax workspace." actions={<span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-2 text-[10px] font-bold text-muted"><span className="h-2 w-2 rounded-full bg-emerald-500"/> Free developer preview</span>} />
+    <PageHeading eyebrow="BUILD WITH POSTMAX" title="Developer centre" description="Create integrations, manage API credentials and connect compatible AI agents to your PostMax workspace." action={<span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-2 text-[10px] font-bold text-muted"><span className="h-2 w-2 rounded-full bg-emerald-500"/> Free developer preview</span>} />
     <div className="grid gap-3 sm:grid-cols-3">
       <div className="panel p-4"><div className="flex items-center gap-2 text-muted"><Code2 size={16}/><span className="text-[10px] font-bold uppercase tracking-wider">Applications</span></div><p className="mt-3 text-2xl font-extrabold">{activeApps.length}</p><p className="mt-1 text-[11px] text-muted">Active integrations</p></div>
       <div className="panel p-4"><div className="flex items-center gap-2 text-muted"><KeyRound size={16}/><span className="text-[10px] font-bold uppercase tracking-wider">API keys</span></div><p className="mt-3 text-2xl font-extrabold">{apps.reduce((sum, app) => sum + app.keys.filter(key => key.active).length, 0)}</p><p className="mt-1 text-[11px] text-muted">Active credentials</p></div>

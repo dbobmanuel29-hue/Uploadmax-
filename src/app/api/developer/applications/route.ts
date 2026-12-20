@@ -1,0 +1,107 @@
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { NextResponse } from "next/server";
+import { FieldValue } from "firebase-admin/firestore";
+import { getAdminDb, verifyRequestUser } from "@/lib/firebase/admin";
+
+export const runtime = "nodejs";
+
+function jsonError(message: string, status = 400) {
+  return NextResponse.json({ error: message }, { status });
+}
+function keyHash(value: string) {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+export async function GET(request: Request) {
+  try {
+    const user = await verifyRequestUser(request);
+    const db = getAdminDb();
+    const [apps, keys] = await Promise.all([
+      db.collection("users").doc(user.uid).collection("developerApps").orderBy("createdAt", "desc").get(),
+      db.collection("developerApiKeys").where("uid", "==", user.uid).get(),
+    ]);
+    const keysByApp = new Map<string, Array<Record<string, unknown>>>();
+    keys.docs.forEach(doc => {
+      const data = doc.data();
+      const list = keysByApp.get(String(data.appId)) || [];
+      list.push({ id: doc.id, label: data.label || "API key", prefix: data.prefix, scopes: data.scopes || [], active: data.active === true, createdAt: data.createdAt?.toDate?.()?.toISOString?.() || null });
+      keysByApp.set(String(data.appId), list);
+    });
+    return NextResponse.json({ applications: apps.docs.map(doc => ({ id: doc.id, ...doc.data(), keys: keysByApp.get(doc.id) || [] })) });
+  } catch (error) {
+    return jsonError(error instanceof Error ? error.message : "Authentication required.", 401);
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const user = await verifyRequestUser(request);
+    const body = await request.json();
+    const db = getAdminDb();
+
+    if (body.action === "create-application") {
+      const name = String(body.name || "").trim().slice(0, 70);
+      const description = String(body.description || "").trim().slice(0, 240);
+      if (name.length < 2) return jsonError("Give your application a name (at least 2 characters).");
+      const id = randomUUID();
+      await db.collection("users").doc(user.uid).collection("developerApps").doc(id).set({
+        name, description, status: "active", createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+      });
+      return NextResponse.json({ application: { id, name, description, status: "active" } }, { status: 201 });
+    }
+
+    if (body.action === "create-key") {
+      const appId = String(body.applicationId || "");
+      const label = String(body.label || "Development key").trim().slice(0, 60);
+      const appRef = db.collection("users").doc(user.uid).collection("developerApps").doc(appId);
+      const app = await appRef.get();
+      if (!app.exists || app.data()?.status !== "active") return jsonError("Application not found or inactive.", 404);
+      const secret = `pm_live_${randomBytes(32).toString("base64url")}`;
+      const hash = keyHash(secret);
+      const scopes = ["workspace:read", "media:read"];
+      await db.collection("developerApiKeys").doc(hash).set({
+        uid: user.uid, appId, label, prefix: secret.slice(0, 15), scopes, active: true,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      return NextResponse.json({ key: secret, prefix: secret.slice(0, 15), scopes }, { status: 201 });
+    }
+
+    return jsonError("Unknown developer action.");
+  } catch (error) {
+    return jsonError(error instanceof Error ? error.message : "Unable to complete the request.", 400);
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const user = await verifyRequestUser(request);
+    const body = await request.json();
+    const db = getAdminDb();
+
+    if (body.action === "revoke-key") {
+      const keyId = String(body.keyId || "");
+      const ref = db.collection("developerApiKeys").doc(keyId);
+      const key = await ref.get();
+      if (!key.exists || key.data()?.uid !== user.uid) return jsonError("API key not found.", 404);
+      await ref.update({ active: false, revokedAt: FieldValue.serverTimestamp() });
+      return NextResponse.json({ success: true });
+    }
+
+    if (body.action === "delete-application") {
+      const appId = String(body.applicationId || "");
+      const ref = db.collection("users").doc(user.uid).collection("developerApps").doc(appId);
+      const app = await ref.get();
+      if (!app.exists) return jsonError("Application not found.", 404);
+      const keys = await db.collection("developerApiKeys").where("uid", "==", user.uid).where("appId", "==", appId).get();
+      const batch = db.batch();
+      keys.docs.forEach(doc => batch.update(doc.ref, { active: false, revokedAt: FieldValue.serverTimestamp() }));
+      batch.update(ref, { status: "deleted", deletedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+      await batch.commit();
+      return NextResponse.json({ success: true });
+    }
+
+    return jsonError("Unknown developer action.");
+  } catch (error) {
+    return jsonError(error instanceof Error ? error.message : "Unable to complete the request.", 400);
+  }
+}

@@ -68,11 +68,14 @@ export async function POST(request: Request) {
       expiresAt: Timestamp.fromMillis(Date.now() + 5 * 60 * 1000),
       used: false,
     });
-    await db.collection("users").doc(user.uid).collection("authorizedApps").doc(client.id).set({
+    const grantRef = db.collection("users").doc(user.uid).collection("authorizedApps").doc(client.id);
+    const existingGrant = await grantRef.get();
+    const grantStatus = existingGrant.data()?.status === "active" ? "active" : "pending";
+    await grantRef.set({
       clientId: client.id,
       name: client.data()?.name || "PostMax application",
       scopes: params.get("scope")!.split(/\s+/).filter(Boolean),
-      status: "pending",
+      status: grantStatus,
       updatedAt: FieldValue.serverTimestamp(),
       connectedAt: FieldValue.serverTimestamp(),
     }, { merge: true });

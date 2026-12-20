@@ -42,6 +42,14 @@ async function authenticate(request: Request) {
   return null;
 }
 
+async function recordUsage(uid: string, appId: string, method: string, outcome: string, durationMs: number) {
+  try {
+    await getAdminDb().collection("developerApiUsage").add({
+      uid, appId, endpoint: "/api/mcp", method, outcome, durationMs, createdAt: new Date(),
+    });
+  } catch { /* Analytics must not interrupt a valid API response. */ }
+}
+
 async function enforceRateLimit(uid: string, appId: string) {
   const db = getAdminDb();
   const ref = db.collection("developerRateLimits").doc(`${uid}_${appId}`);
@@ -72,7 +80,7 @@ export async function POST(request: Request) {
     const origin = new URL(request.url).origin;
     return NextResponse.json({ error: "A valid PostMax access token is required." }, { status: 401, headers: { "WWW-Authenticate": `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource"`, "Cache-Control": "no-store" } });
   }
-  if (auth.keyHash) { try { await getAdminDb().collection("developerApiKeys").doc(auth.keyHash).update({ lastUsedAt: new Date() }); } catch {} }
+  if ("keyHash" in auth && auth.keyHash) { try { await getAdminDb().collection("developerApiKeys").doc(auth.keyHash).update({ lastUsedAt: new Date() }); } catch {} }
   if (!(await enforceRateLimit(auth.uid, auth.appId))) {
     return NextResponse.json({ error: "PostMax developer API rate limit exceeded. Try again in one minute." }, { status: 429, headers: { "Retry-After": "60", "Cache-Control": "no-store" } });
   }
@@ -107,13 +115,13 @@ export async function POST(request: Request) {
     const args = (params.arguments || {}) as Record<string, unknown>;
     const db = getAdminDb();
     if (name === "postmax_workspace_summary") {
-      if (!auth.scopes.includes("workspace:read")) return fail(id, -32003, "This API key does not have workspace:read permission.");
+      if (!auth.scopes.includes("workspace:read")) { await recordUsage(auth.uid, auth.appId, name, "failed", Date.now() - startedAt); return fail(id, -32003, "This API key does not have workspace:read permission."); }
       const media = await db.collection("users").doc(auth.uid).collection("media").count().get();
-      const result = { mediaItems: media.data().count, workspace: "PostMax" };
+      const result = { mediaItems: media.data().count, workspace: "PostMax" };\n      await recordUsage(auth.uid, auth.appId, name, "success", Date.now() - startedAt);
       return rpc(id, { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result, isError: false });
     }
     if (name === "postmax_list_media") {
-      if (!auth.scopes.includes("media:read")) return fail(id, -32003, "This API key does not have media:read permission.");
+      if (!auth.scopes.includes("media:read")) { await recordUsage(auth.uid, auth.appId, name, "failed", Date.now() - startedAt); return fail(id, -32003, "This API key does not have media:read permission."); }
       const requested = Number(args.limit || 20);
       const limit = Number.isFinite(requested) ? Math.min(50, Math.max(1, Math.floor(requested))) : 20;
       const media = await db.collection("users").doc(auth.uid).collection("media").orderBy("createdAt", "desc").limit(limit).get();
@@ -122,13 +130,13 @@ export async function POST(request: Request) {
         return { id: doc.id, name: data.name || data.originalFilename || "Untitled media", type: data.resourceType || data.type || "unknown", format: data.format || null, bytes: data.bytes || null, url: data.secureUrl || data.url || null };
       });
       await getAdminDb().collection("developerApiUsage").add({ uid: auth.uid, appId: auth.appId, endpoint: "/api/mcp", method: "tools/call:postmax_list_media", outcome: "success", durationMs: Date.now() - startedAt, createdAt: new Date() });
-      return rpc(id, { content: [{ type: "text", text: JSON.stringify(items) }], structuredContent: { items }, isError: false });
+      await recordUsage(auth.uid, auth.appId, name, "success", Date.now() - startedAt);\n      return rpc(id, { content: [{ type: "text", text: JSON.stringify(items) }], structuredContent: { items }, isError: false });
     }
-    return fail(id, -32602, "Unknown tool.");
+    await recordUsage(auth.uid, auth.appId, name || "unknown_tool", "failed", Date.now() - startedAt);\n    return fail(id, -32602, "Unknown tool.");
   }
   await getAdminDb().collection("developerApiUsage").add({
     uid: auth.uid, appId: auth.appId, endpoint: "/api/mcp", method,
     outcome: "error", durationMs: Date.now() - startedAt, createdAt: new Date(),
   });
-  return fail(id, -32601, "Method not found.");
+  await recordUsage(auth.uid, auth.appId, method || "unknown_method", "failed", Date.now() - startedAt);\n  return fail(id, -32601, "Method not found.");
 }

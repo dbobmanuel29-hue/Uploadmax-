@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminDb, verifyRequestUser } from "@/lib/firebase/admin";
+import { dispatchDeveloperWebhook } from "@/lib/developer/webhooks";
 
 export const runtime = "nodejs";
 
@@ -65,6 +66,7 @@ export async function POST(request: Request) {
         name, description, redirectUris, status: "active", createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
       });
       await db.collection("oauthClients").doc(id).set({ ownerUid: user.uid, name, redirectUris, status: "active", createdAt: FieldValue.serverTimestamp() });
+      try { await dispatchDeveloperWebhook(user.uid, "application.created", { applicationId: id, name }); } catch {}
       return NextResponse.json({ application: { id, name, description, redirectUris, status: "active" } }, { status: 201 });
     }
 
@@ -101,6 +103,7 @@ export async function POST(request: Request) {
         uid: user.uid, appId, label, prefix: secret.slice(0, 15), scopes, active: true,
         createdAt: FieldValue.serverTimestamp(),
       });
+      try { await dispatchDeveloperWebhook(user.uid, "api_key.created", { applicationId: appId, label, prefix: secret.slice(0, 15), scopes }); } catch {}
       return NextResponse.json({ key: secret, prefix: secret.slice(0, 15), scopes }, { status: 201 });
     }
 
@@ -137,6 +140,7 @@ export async function PATCH(request: Request) {
       batch.set(db.collection("oauthClients").doc(appId), { status, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
       await batch.commit();
       await db.collection("developerAuditLogs").add({ uid: user.uid, action: status === "active" ? "application.activated" : "application.paused", targetId: appId, createdAt: FieldValue.serverTimestamp() });
+      try { await dispatchDeveloperWebhook(user.uid, status === "active" ? "application.activated" : "application.paused", { applicationId: appId }); } catch {}
       return NextResponse.json({ success: true, status });
     }
 
@@ -147,6 +151,7 @@ export async function PATCH(request: Request) {
       if (!key.exists || key.data()?.uid !== user.uid) return jsonError("API key not found.", 404);
       await ref.update({ active: false, revokedAt: FieldValue.serverTimestamp() });
       await db.collection("developerAuditLogs").add({ uid: user.uid, action: "api_key.revoked", targetId: keyId, createdAt: FieldValue.serverTimestamp() });
+      try { await dispatchDeveloperWebhook(user.uid, "api_key.revoked", { keyId, applicationId: key.data()?.appId }); } catch {}
       return NextResponse.json({ success: true });
     }
 
@@ -161,6 +166,8 @@ export async function PATCH(request: Request) {
       batch.update(ref, { status: "deleted", deletedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
       batch.set(db.collection("oauthClients").doc(appId), { status: "deleted" }, { merge: true });
       await batch.commit();
+      await db.collection("developerAuditLogs").add({ uid: user.uid, action: "application.deleted", targetId: appId, createdAt: FieldValue.serverTimestamp() });
+      try { await dispatchDeveloperWebhook(user.uid, "application.deleted", { applicationId: appId }); } catch {}
       return NextResponse.json({ success: true });
     }
 

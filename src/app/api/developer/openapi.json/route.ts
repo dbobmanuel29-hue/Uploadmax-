@@ -12,8 +12,8 @@ const spec = {
   },
   "security": [{ "PostMaxBearer": [] }],
   "paths": {
-    "/oauth/token": { "post": { "summary": "Exchange an authorization code or refresh token", "requestBody": { "required": true, "content": { "application/x-www-form-urlencoded": { "schema": { "type": "object", "properties": { "grant_type": { "type": "string", "enum": ["authorization_code", "refresh_token"] }, "client_id": { "type": "string" }, "code": { "type": "string" }, "redirect_uri": { "type": "string" }, "code_verifier": { "type": "string" }, "refresh_token": { "type": "string" } }, "required": ["grant_type", "client_id"] } } } }, "responses": { "200": { "description": "Access and refresh tokens" } } } },
-    "/oauth/revoke": { "post": { "summary": "Revoke an access or refresh token", "responses": { "200": { "description": "Token revoked or already invalid" } } } },
+    "/oauth/token": { "post": { "summary": "Exchange an authorization code or refresh token", "security": [], "requestBody": { "required": true, "content": { "application/x-www-form-urlencoded": { "schema": { "type": "object", "properties": { "grant_type": { "type": "string", "enum": ["authorization_code", "refresh_token"] }, "client_id": { "type": "string" }, "code": { "type": "string" }, "redirect_uri": { "type": "string" }, "code_verifier": { "type": "string" }, "refresh_token": { "type": "string" } }, "required": ["grant_type", "client_id"] } } } }, "responses": { "200": { "description": "Access and refresh tokens" } } } },
+    "/oauth/revoke": { "post": { "summary": "Revoke an access or refresh token", "security": [], "responses": { "200": { "description": "Token revoked or already invalid" } } } },
     "/mcp": {
       "get": { "summary": "MCP server information", "responses": { "200": { "description": "MCP server metadata" } } },
       "post": { "summary": "MCP JSON-RPC endpoint", "description": "Supports initialize, ping, tools/list, and tools/call over JSON-RPC 2.0.", "responses": { "200": { "description": "JSON-RPC response" } } }

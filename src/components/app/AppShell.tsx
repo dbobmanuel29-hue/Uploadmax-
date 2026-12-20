@@ -9,16 +9,26 @@ import { usePathname } from "next/navigation";
 import { Activity, ArrowRight, BarChart3, Bell, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Command, CreditCard, FileBarChart2, FileCheck2, FilePenLine, FolderOpen, Hash, Home, Inbox, LayoutDashboard, LogOut, Megaphone, Menu, MessageCircle, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, ShieldCheck, Sparkles, UsersRound, WandSparkles, X, type LucideIcon } from "lucide-react";
 import { Avatar, Badge, Brand } from "@/components/ui";
 import { useNotificationCenter } from "@/components/providers";
-import OverviewPage from "./Overview";
-import ComposerPage from "./Composer";
-import LibraryPage from "./Library";
-import CalendarPage from "./Calendar";
-import AnalyticsPage, { ReportsPage } from "./Analytics";
-import { AccountsPage, ContentListPage, HashtagsPage } from "./Content";
-import { CampaignsPage, InboxPage } from "./InboxCampaigns";
-import AssistantPage from "./Assistant";
-import { SettingsPage, TeamPage } from "./TeamSettings";
-import { BillingPage, NotificationsPage, SupportPage } from "./BillingSupport";
+import dynamic from "next/dynamic";
+
+const PageLoading = () => <div className="space-y-4"><div className="skeleton h-7 w-48"/><div className="skeleton h-4 w-72 max-w-full"/><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"><div className="skeleton h-28"/><div className="skeleton h-28"/><div className="skeleton h-28"/></div><div className="skeleton h-64"/></div>;
+const OverviewPage = dynamic(() => import("./Overview"), { loading: PageLoading });
+const ComposerPage = dynamic(() => import("./Composer"), { loading: PageLoading });
+const LibraryPage = dynamic(() => import("./Library"), { loading: PageLoading });
+const CalendarPage = dynamic(() => import("./Calendar"), { loading: PageLoading });
+const AnalyticsPage = dynamic(() => import("./Analytics"), { loading: PageLoading });
+const ReportsPage = dynamic(() => import("./Analytics").then(module => module.ReportsPage), { loading: PageLoading });
+const AccountsPage = dynamic(() => import("./Content").then(module => module.AccountsPage), { loading: PageLoading });
+const ContentListPage = dynamic(() => import("./Content").then(module => module.ContentListPage), { loading: PageLoading });
+const HashtagsPage = dynamic(() => import("./Content").then(module => module.HashtagsPage), { loading: PageLoading });
+const CampaignsPage = dynamic(() => import("./InboxCampaigns").then(module => module.CampaignsPage), { loading: PageLoading });
+const InboxPage = dynamic(() => import("./InboxCampaigns").then(module => module.InboxPage), { loading: PageLoading });
+const AssistantPage = dynamic(() => import("./Assistant"), { loading: PageLoading });
+const SettingsPage = dynamic(() => import("./TeamSettings").then(module => module.SettingsPage), { loading: PageLoading });
+const TeamPage = dynamic(() => import("./TeamSettings").then(module => module.TeamPage), { loading: PageLoading });
+const BillingPage = dynamic(() => import("./BillingSupport").then(module => module.BillingPage), { loading: PageLoading });
+const NotificationsPage = dynamic(() => import("./BillingSupport").then(module => module.NotificationsPage), { loading: PageLoading });
+const SupportPage = dynamic(() => import("./BillingSupport").then(module => module.SupportPage), { loading: PageLoading });
 
 type NavItem = { label: string; href: string; icon: LucideIcon };
 const navGroups: { label: string; items: NavItem[] }[] = [

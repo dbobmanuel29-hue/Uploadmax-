@@ -98,7 +98,8 @@ export default function AuthPage({ step }: { step: AuthStep }) {
   }, []);
   const [name, setName] = useState(""); const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [confirm, setConfirm] = useState(""); const [code, setCode] = useState("");
   const [terms, setTerms] = useState(false); const [remember, setRemember] = useState(true); const [loading, setLoading] = useState(false); const [success, setSuccess] = useState(false); const [error, setError] = useState("");
-  if (step === "onboarding") return <Onboarding/>;\n  if (step === "accept-invite") return <AcceptWorkspaceInvitePage/>;
+  if (step === "onboarding") return <Onboarding/>;
+  if (step === "accept-invite") return <AcceptWorkspaceInvitePage/>;
   const info = content[step];
   const isSignup = step === "sign-up" || step === "accept-invite";
   const isPasswordFlow = step === "sign-in" || step === "sign-up" || step === "reset-password" || step === "accept-invite";

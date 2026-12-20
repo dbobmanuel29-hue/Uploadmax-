@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
+    function isWorkspaceMember(workspaceId) {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid));
+    }
+
+    match /users/{uid} {
+      allow read: if isSelf(uid);
+      // User profile creation and privileged updates are performed by the trusted server.
+      allow create, update, delete: if false;
+    }
+
+    match /workspaces/{workspaceId} {
+      allow read: if isWorkspaceMember(workspaceId);
+      allow create, update, delete: if false;
+      match /members/{uid} {
+        allow read: if isSelf(uid) || isWorkspaceMember(workspaceId);
+        allow write: if false;
+      }
+    }
+
+    // All application data is initially server-write-only. Add narrowly scoped
+    // member access as each feature's ownership and validation rules are implemented.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

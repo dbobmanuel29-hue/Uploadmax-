@@ -23,7 +23,30 @@ export async function GET(request: Request) {
       .collection("workspaceMemberships").get();
 
     if (memberships.empty) {
-      return Response.json({ ok: true, workspaces: [] }, { headers: { "Cache-Control": "no-store" } });
+      // Backward compatibility: the first version stored each user's personal
+      // workspace at workspaces/{uid}, before membership mirrors existed.
+      const legacyRef = db.collection("workspaces").doc(user.uid);
+      const [legacyWorkspace, legacyMember] = await Promise.all([
+        legacyRef.get(),
+        legacyRef.collection("members").doc(user.uid).get(),
+      ]);
+      if (!legacyWorkspace.exists || !legacyMember.exists) {
+        return Response.json({ ok: true, workspaces: [] }, { headers: { "Cache-Control": "no-store" } });
+      }
+      const legacyData = legacyWorkspace.data() || {};
+      const memberData = legacyMember.data() || {};
+      return Response.json({
+        ok: true,
+        workspaces: [{
+          id: legacyWorkspace.id,
+          name: typeof legacyData.name === "string" ? legacyData.name : "My workspace",
+          role: typeof memberData.role === "string" ? memberData.role : "owner",
+          status: typeof memberData.status === "string" ? memberData.status : "active",
+          ownerId: typeof legacyData.ownerId === "string" ? legacyData.ownerId : user.uid,
+          createdAt: serializeTimestamp(legacyData.createdAt),
+          joinedAt: serializeTimestamp(memberData.joinedAt),
+        }],
+      }, { headers: { "Cache-Control": "no-store" } });
     }
 
     const workspaceRefs = memberships.docs.map(item => db.collection("workspaces").doc(item.id));

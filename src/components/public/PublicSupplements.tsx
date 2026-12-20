@@ -1,7 +1,5 @@
 "use client";
 
-"use client";
-
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, BookOpen, CalendarDays, CloudUpload, ShieldCheck, Sparkles, UsersRound } from "lucide-react";
 import { PublicAccountLink } from "./SiteChrome";

@@ -44,13 +44,14 @@ async function authenticate(request: Request) {
 
 async function enforceRateLimit(uid: string, appId: string) {
   const db = getAdminDb();
-  const bucket = Math.floor(Date.now() / 60000);
-  const ref = db.collection("developerRateLimits").doc(`${uid}_${appId}_${bucket}`);
+  const ref = db.collection("developerRateLimits").doc(`${uid}_${appId}`);
   return db.runTransaction(async transaction => {
     const snapshot = await transaction.get(ref);
-    const count = Number(snapshot.data()?.count || 0);
+    const now = Date.now();
+    const windowStart = Number(snapshot.data()?.windowStart || 0);
+    const count = windowStart > 0 && now - windowStart < 60000 ? Number(snapshot.data()?.count || 0) : 0;
     if (count >= 120) return false;
-    transaction.set(ref, { uid, appId, bucket, count: count + 1, expiresAt: new Date((bucket + 2) * 60000), updatedAt: new Date() }, { merge: true });
+    transaction.set(ref, { uid, appId, windowStart: count === 0 ? now : windowStart, count: count + 1, updatedAt: new Date() });
     return true;
   });
 }

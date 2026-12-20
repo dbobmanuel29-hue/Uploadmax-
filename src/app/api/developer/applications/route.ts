@@ -82,9 +82,9 @@ export async function POST(request: Request) {
       }
       const ref = db.collection("users").doc(user.uid).collection("developerApps").doc(appId);
       const app = await ref.get();
-      if (!app.exists || app.data()?.status !== "active") return jsonError("Application not found or inactive.", 404);
+      if (!app.exists || app.data()?.status === "deleted") return jsonError("Application not found.", 404);
       await ref.update({ redirectUris, updatedAt: FieldValue.serverTimestamp() });
-      await db.collection("oauthClients").doc(appId).set({ ownerUid: user.uid, name: app.data()?.name || "PostMax application", redirectUris, status: "active" }, { merge: true });
+      await db.collection("oauthClients").doc(appId).set({ ownerUid: user.uid, name: app.data()?.name || "PostMax application", redirectUris, status: app.data()?.status || "active" }, { merge: true });
       return NextResponse.json({ success: true, redirectUris });
     }
 

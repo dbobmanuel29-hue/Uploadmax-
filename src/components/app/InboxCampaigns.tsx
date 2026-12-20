@@ -5,8 +5,8 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronDown, CircleHelp, Clock3, Ellipsis, Flag, Inbox, MessageCircle, Plus, Search, Send, Sparkles, Tag, UserRoundCheck, UsersRound } from "lucide-react";
 import { Avatar, Badge, EmptyState, Modal, PageHeading, PlatformIcon, PlatformStack, SectionHeading, statusTone } from "@/components/ui";
 import { useToast } from "@/components/providers";
-import { campaigns as initialCampaigns, conversations as initialConversations } from "@/lib/demo-data";
-import type { Campaign, Conversation, Platform } from "@/lib/types";
+import { conversations as initialConversations } from "@/lib/demo-data";
+import type { Conversation } from "@/lib/types";
 
 type LocalMessage = { text: string; internal: boolean; time: string };
 export function InboxPage() {

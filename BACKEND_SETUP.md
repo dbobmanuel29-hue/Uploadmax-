@@ -63,7 +63,11 @@ The shared server authorization helper checks the Firebase ID token, workspace e
 
 **Invitation delivery limitation:** Email delivery is not connected yet. The invitation endpoint returns a private link for the owner/admin to copy and share. The invitation token is stored as a SHA-256 hash, expires after seven days, and can only be accepted by a signed-in account whose verified email matches the invitation.
 
-**Frontend limitation:** These endpoints establish the backend foundation. The existing team-management and onboarding screens have not yet been wired to these APIs. Do not describe team invitations or workspace switching as fully available in the live UI until that integration and production testing are complete.
+**Frontend status:** The existing Team page is now connected to the workspace list, member list, role updates, member removal, invitation creation, pending invitation list, and invitation revocation APIs. The invitation acceptance page is connected to the accept endpoint and requires a verified matching email. The dashboard workspace selector now loads the user's active workspaces and updates the default workspace through the API.
+
+**Remaining workspace limitation:** The selector changes the account's default workspace and the Team page can manage members per workspace. Existing publishing/media/account features still use their current user-scoped data model; this work does not yet make every post, media item, or connected social account a shared workspace resource. Workspace collaboration should not be advertised as full shared publishing until those feature APIs are migrated to workspace ownership and tested.
+
+**Invitation delivery limitation:** Email delivery is not connected yet. Links must be copied and shared manually.
 
 ## Vercel environment variables
 

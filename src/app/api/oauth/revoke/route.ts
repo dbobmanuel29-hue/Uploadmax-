@@ -20,7 +20,15 @@ export async function POST(request: Request) {
   const doc = await ref.get();
   if (doc.exists && doc.data()?.clientId === clientId) {
     const familyId = doc.data()?.familyId;
-    if (familyId) await db.collection("oauthTokenFamilies").doc(familyId).set({ active: false, revokedAt: FieldValue.serverTimestamp() }, { merge: true });
+    if (familyId) {
+      const familyRef = db.collection("oauthTokenFamilies").doc(familyId);
+      const family = await familyRef.get();
+      const familyData = family.data();
+      await familyRef.set({ active: false, revokedAt: FieldValue.serverTimestamp() }, { merge: true });
+      if (familyData?.uid && familyData?.clientId) {
+        await db.collection("users").doc(String(familyData.uid)).collection("authorizedApps").doc(String(familyData.clientId)).set({ status: "revoked", revokedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      }
+    }
     await ref.set({ active: false, revokedAt: FieldValue.serverTimestamp() }, { merge: true });
   }
   return new NextResponse(null, { status: 200, headers: { "Cache-Control": "no-store" } });

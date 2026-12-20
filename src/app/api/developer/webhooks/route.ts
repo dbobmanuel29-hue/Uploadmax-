@@ -37,6 +37,8 @@ export async function POST(request: Request) {
       if (!addresses.length || addresses.some(item => isPrivateAddress(item.address))) return NextResponse.json({ error: "Webhook destination must resolve to a public internet address." }, { status: 400 });
     } catch { return NextResponse.json({ error: "Webhook destination hostname could not be verified." }, { status: 400 }); }
     if (!events.length) return NextResponse.json({ error: "Select at least one supported event." }, { status: 400 });
+    const existing = await getAdminDb().collection("developerWebhooks").where("uid", "==", user.uid).get();
+    if (existing.docs.filter(doc => doc.data().active === true).length >= 10) return NextResponse.json({ error: "You can have up to 10 active webhook endpoints." }, { status: 429 });
     const secret = `pm_whsec_${randomBytes(32).toString("base64url")}`;
     const ref = getAdminDb().collection("developerWebhooks").doc();
     await ref.set({ uid: user.uid, url, events, secret, active: true, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });

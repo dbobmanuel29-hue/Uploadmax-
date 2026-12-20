@@ -78,7 +78,7 @@ export async function POST(request: Request) {
         let parsed: URL;
         try { parsed = new URL(value); } catch { return jsonError("Every redirect URI must be a valid absolute URL."); }
         if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && ["localhost", "127.0.0.1"].includes(parsed.hostname))) return jsonError("Redirect URIs must use HTTPS. HTTP is allowed only for localhost development.");
-        if (parsed.hash) return jsonError("Redirect URIs cannot contain URL fragments.");
+        if (parsed.hash || parsed.username || parsed.password || value.length > 2048) return jsonError("Redirect URIs cannot contain fragments or credentials and must be at most 2048 characters.");
       }
       const ref = db.collection("users").doc(user.uid).collection("developerApps").doc(appId);
       const app = await ref.get();
@@ -132,6 +132,7 @@ export async function PATCH(request: Request) {
         if (name.length < 2) return jsonError("Application name must contain at least 2 characters.");
         await ref.update({ name, description, updatedAt: FieldValue.serverTimestamp() });
         await db.collection("oauthClients").doc(appId).set({ name, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+        try { await dispatchDeveloperWebhook(user.uid, "application.updated", { applicationId: appId, name }); } catch {}
         await db.collection("developerAuditLogs").add({ uid: user.uid, action: "application.updated", targetId: appId, createdAt: FieldValue.serverTimestamp() });
         return NextResponse.json({ success: true, name, description });
       }

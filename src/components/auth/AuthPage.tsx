@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { createUserWithEmailAndPassword, reload, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, updateProfile } from "firebase/auth";
+import { useEffect, useState, type FormEvent } from "react";
+import { createUserWithEmailAndPassword, reload, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithRedirect, getRedirectResult, updateProfile } from "firebase/auth";
 import { getFirebaseAuth, getGoogleProvider, isFirebaseClientConfigured } from "@/lib/firebase/client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -37,6 +37,24 @@ export default function AuthPage({ step }: { step: AuthStep }) {
   const router = useRouter(); const { toast } = useToast();
   const [name, setName] = useState(""); const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [confirm, setConfirm] = useState(""); const [code, setCode] = useState("");
   const [terms, setTerms] = useState(false); const [remember, setRemember] = useState(true); const [loading, setLoading] = useState(false); const [success, setSuccess] = useState(false); const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    async function completeGoogleRedirect() {
+      try {
+        const result = await getRedirectResult(getFirebaseAuth());
+        if (result) {
+          await saveProfile(result.user, result.user.displayName || "");
+          if (active) router.replace("/app");
+        }
+      } catch (reason) {
+        if (active) setError(friendlyError(reason));
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void completeGoogleRedirect();
+    return () => { active = false; };
+  }, []);
   if (step === "onboarding") return <Onboarding/>;
   const info = content[step];
   const isSignup = step === "sign-up" || step === "accept-invite";
@@ -111,11 +129,12 @@ export default function AuthPage({ step }: { step: AuthStep }) {
     if (!isFirebaseClientConfigured()) { setError("Firebase isn't configured yet. Add your Firebase web-app settings first."); return; }
     setLoading(true);
     try {
-      const credential = await signInWithPopup(getFirebaseAuth(), getGoogleProvider());
-      await saveProfile(credential.user, credential.user.displayName || "");
-      router.push("/app");
-    } catch (reason) { setError(friendlyError(reason)); }
-    finally { setLoading(false); }
+      // Redirect sign-in avoids browser pop-up blocking.
+      await signInWithRedirect(getFirebaseAuth(), getGoogleProvider());
+    } catch (reason) {
+      setError(friendlyError(reason));
+      setLoading(false);
+    }
   }
   return <div className="auth-layout"><aside className="auth-art"><Brand/><div className="auth-art-deco"/><div className="auth-art-content"><span className="text-[11px] font-extrabold tracking-[.14em] text-[#b9d7bd]">THOUGHTFULLY BUILT FOR WHAT&apos;S NEXT</span><h2 className="mt-5">Your ideas deserve a place to grow.</h2><p>One calm, connected workspace to create, plan, and make every post count.</p><div className="relative"><img src="https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1200&q=78" className="auth-art-photo" alt="Creators working together"/><div className="absolute bottom-[-3px] right-2 z-10 rounded-lg border border-white/20 bg-white px-3 py-2 text-[#173e32] shadow-xl"><div className="flex items-center gap-2"><CheckCircle2 size={15} className="text-[#468f5e]"/><span className="text-[10px] font-bold">Good ideas, in motion.</span></div></div></div></div><p className="relative z-10 text-[10px] text-[#9ebfab]">© {new Date().getFullYear()} PostMax · Your workspace starts here</p></aside><main className="auth-form-side"><div className="auth-form-card"><div className="mb-10 flex items-center justify-between lg:justify-end"><Link href="/" className="inline-flex items-center gap-1.5 text-[12px] font-bold text-muted hover:text-heading lg:hidden"><ArrowLeft size={14}/> Home</Link></div><div className="eyebrow">POSTMAX ACCOUNT</div><h1 className="mt-4">{success && !["sign-up", "verified"].includes(step) ? "Preview complete." : info.title}</h1><p className="auth-intro">{success && step !== "sign-up" ? "This interface is ready for backend integration. No live account action took place." : info.intro}</p>
   {step === "accept-invite" && <div className="mt-6 flex items-center gap-3 rounded-xl border border-border bg-[var(--surface-alt)] p-4"><span className="workspace-logo">S</span><div><b className="text-[12px]">Studio North</b><p className="text-[11px] text-muted">Example invitation · Editor role</p></div></div>}

@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { FieldValue, Timestamp, type Firestore } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebase/admin";
+import { dispatchDeveloperWebhook } from "@/lib/developer/webhooks";
 
 export const runtime = "nodejs";
 function hash(value: string) { return createHash("sha256").update(value).digest("hex"); }
@@ -68,6 +69,7 @@ export async function POST(request: Request) {
         return { uid: data.uid as string, scopes: (data.scopes || []) as string[] };
       });
     } catch { return errorResponse("Authorization code is invalid, expired or already used."); }
+    try { await dispatchDeveloperWebhook(identity.uid, "oauth.connected", { clientId, applicationName: client.data()?.name || "PostMax application", scopes: identity.scopes }); } catch {}
     return NextResponse.json(await storeTokens(db, identity.uid, clientId, identity.scopes, accessTokens), { headers: { "Cache-Control": "no-store", Pragma: "no-cache" } });
   }
 

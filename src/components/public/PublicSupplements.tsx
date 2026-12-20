@@ -1,19 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, BookOpen, CalendarDays, CloudUpload, ShieldCheck, Sparkles, UsersRound } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, CalendarDays, CloudUpload, ShieldCheck, Sparkles } from "lucide-react";
 import { PublicAccountLink } from "./SiteChrome";
 
 const cardClass = "h-full rounded-[14px] border border-border bg-surface p-6 shadow-[var(--shadow)] transition-transform duration-300 hover:-translate-y-1";
-
-export function CommunityReviewsSection() {
-  const audiences = [
-    { icon: Sparkles, title: "Creators", text: "Keep ideas, drafts and original media organized while building a consistent publishing routine." },
-    { icon: CalendarDays, title: "Businesses", text: "Bring campaigns, content planning and day-to-day social tasks into a clearer workflow." },
-    { icon: UsersRound, title: "Teams", text: "Build toward shared responsibilities, review steps and collaboration as team capabilities become available." },
-  ];
-  return <section className="marketing-section bg-[var(--surface-alt)]"><div className="site-container"><div className="marketing-section-top"><div><div className="eyebrow">MADE FOR YOUR WORKFLOW</div><h2 className="marketing-title">One workspace. Different ways to create.</h2></div><p className="marketing-muted max-w-[390px] text-[13px]">Whether you work alone or with a team, PostMax is being shaped around the practical work behind a strong social presence.</p></div><div className="grid gap-4 md:grid-cols-3">{audiences.map(item=><article className={cardClass} key={item.title}><span className="grid h-11 w-11 place-items-center rounded-xl bg-[var(--soft)] text-brand"><item.icon size={21}/></span><h3 className="mt-5 text-[16px] font-extrabold">{item.title}</h3><p className="mt-2 text-[12px] leading-[1.8] text-muted">{item.text}</p></article>)}</div></div></section>;
-}
 
 export function PublicSupplement({ slug }: { slug: string }) {
   const links = [

@@ -48,7 +48,7 @@ export async function POST(request: Request) {
         let parsed: URL;
         try { parsed = new URL(value); } catch { return jsonError("Every redirect URI must be a valid absolute URL."); }
         if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && ["localhost", "127.0.0.1"].includes(parsed.hostname))) return jsonError("Redirect URIs must use HTTPS. HTTP is allowed only for localhost development.");
-        if (parsed.hash) return jsonError("Redirect URIs cannot contain URL fragments.");
+        if (parsed.hash || parsed.username || parsed.password || value.length > 2048) return jsonError("Redirect URIs cannot contain fragments or credentials and must be at most 2048 characters.");
       }
       if (name.length < 2) return jsonError("Give your application a name (at least 2 characters).");
       const id = randomUUID();

@@ -92,9 +92,9 @@ export async function PATCH(request: Request) {
       const ref = db.collection("users").doc(user.uid).collection("developerApps").doc(appId);
       const app = await ref.get();
       if (!app.exists) return jsonError("Application not found.", 404);
-      const keys = await db.collection("developerApiKeys").where("uid", "==", user.uid).where("appId", "==", appId).get();
+      const keys = await db.collection("developerApiKeys").where("uid", "==", user.uid).get();
       const batch = db.batch();
-      keys.docs.forEach(doc => batch.update(doc.ref, { active: false, revokedAt: FieldValue.serverTimestamp() }));
+      keys.docs.filter(doc => doc.data().appId === appId).forEach(doc => batch.update(doc.ref, { active: false, revokedAt: FieldValue.serverTimestamp() }));
       batch.update(ref, { status: "deleted", deletedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
       await batch.commit();
       return NextResponse.json({ success: true });

@@ -5,6 +5,20 @@ import { getAdminDb, isFirebaseAdminConfigured, verifyRequestUser } from "@/lib/
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+async function getActiveWorkspaceId(uid: string) {
+  const db = getAdminDb();
+  const profile = await db.collection("users").doc(uid).get();
+  const workspaceId = typeof profile.data()?.defaultWorkspaceId === "string" ? profile.data()!.defaultWorkspaceId : uid;
+  const [workspace, member] = await Promise.all([
+    db.collection("workspaces").doc(workspaceId).get(),
+    db.collection("workspaces").doc(workspaceId).collection("members").doc(uid).get(),
+  ]);
+  if (!workspace.exists || !member.exists || member.data()?.status !== "active") {
+    throw new Error("Your active workspace could not be verified. Please switch workspaces and try again.");
+  }
+  return workspaceId;
+}
+
 function mediaCollection(uid: string) {
   return getAdminDb().collection("users").doc(uid).collection("media");
 }
@@ -13,10 +27,16 @@ export async function GET(request: Request) {
   if (!isFirebaseAdminConfigured()) return Response.json({ error: "Firebase server credentials are not configured." }, { status: 503 });
   try {
     const user = await verifyRequestUser(request);
-    const snapshot = await mediaCollection(user.uid).orderBy("createdAt", "desc").limit(200).get();
+    const workspaceId = await getActiveWorkspaceId(user.uid);
+    const snapshot = await mediaCollection(user.uid).orderBy("createdAt", "desc").get();
+    const assets = snapshot.docs
+      .filter(doc => (typeof doc.data().workspaceId === "string" ? doc.data().workspaceId : user.uid) === workspaceId)
+      .slice(0, 200)
+      .map(doc => ({ id: doc.id, ...doc.data(), createdAt: doc.data().createdAt?.toDate?.()?.toISOString?.() ?? null }));
     return Response.json({
       ok: true,
-      assets: snapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), createdAt: doc.data().createdAt?.toDate?.()?.toISOString?.() ?? null })),
+      workspaceId,
+      assets,
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to load media.";
@@ -28,6 +48,7 @@ export async function POST(request: Request) {
   if (!isFirebaseAdminConfigured()) return Response.json({ error: "Firebase server credentials are not configured." }, { status: 503 });
   try {
     const user = await verifyRequestUser(request);
+    const workspaceId = await getActiveWorkspaceId(user.uid);
     const body = await request.json();
     const name = typeof body.name === "string" ? body.name.trim().slice(0, 240) : "";
     const secureUrl = typeof body.secureUrl === "string" ? body.secureUrl : "";
@@ -68,6 +89,7 @@ export async function POST(request: Request) {
     const existing = await ref.get();
     const data = {
       name,
+      workspaceId,
       secureUrl,
       publicId,
       resourceType,
@@ -102,6 +124,7 @@ export async function DELETE(request: Request) {
 
   try {
     const user = await verifyRequestUser(request);
+    const workspaceId = await getActiveWorkspaceId(user.uid);
     const body = await request.json().catch(() => ({}));
     const submittedIds = Array.isArray(body.ids) ? body.ids : [];
     if (submittedIds.length > 100) return Response.json({ error: "Delete up to 100 files at a time." }, { status: 400 });
@@ -117,6 +140,11 @@ export async function DELETE(request: Request) {
         continue;
       }
       const asset = snapshot.data() || {};
+      const assetWorkspaceId = typeof asset.workspaceId === "string" ? asset.workspaceId : user.uid;
+      if (assetWorkspaceId !== workspaceId) {
+        results.push({ id, ok: false, error: "This media item belongs to a different workspace." });
+        continue;
+      }
       const publicId = typeof asset.publicId === "string" ? asset.publicId : "";
       const resourceType = asset.resourceType === "video" ? "video" : asset.resourceType === "image" ? "image" : "";
       if (!resourceType || !publicId.startsWith(`postmax/${user.uid}/`)) {

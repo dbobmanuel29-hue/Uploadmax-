@@ -1,5 +1,5 @@
 import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
-import { browserLocalPersistence, getAuth, GoogleAuthProvider, indexedDBLocalPersistence, initializeAuth, type Auth } from "firebase/auth";
+import { browserLocalPersistence, browserPopupRedirectResolver, getAuth, GoogleAuthProvider, indexedDBLocalPersistence, initializeAuth, type Auth } from "firebase/auth";
 import { getFirestore, type Firestore } from "firebase/firestore";
 
 export function isFirebaseClientConfigured() {
@@ -31,7 +31,7 @@ export function getFirebaseAuth(): Auth {
   try {
     // Explicitly restore auth from durable browser storage on every fresh visit.
     // IndexedDB is preferred, with localStorage persistence as a browser fallback.
-    auth = initializeAuth(firebaseApp, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
+    auth = initializeAuth(firebaseApp, { persistence: [indexedDBLocalPersistence, browserLocalPersistence], popupRedirectResolver: browserPopupRedirectResolver });
   } catch (error) {
     // Fast Refresh or another module may already have initialized this app's Auth instance.
     if (error && typeof error === "object" && "code" in error && error.code === "auth/already-initialized") {

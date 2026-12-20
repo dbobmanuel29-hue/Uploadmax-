@@ -1,4 +1,20 @@
-export async function GET() { return new Response("openapi: 3.1.0\ninfo:\n  title: PostMax Developer API\n  version: 1.0.0\n  description: Free developer preview. Current public tools are read-only.\nservers:\n  - url: https://uploadmax.vercel.app/api\ncomponents:\n  securitySchemes:\n    PostMaxBearer:\n      type: http\n      scheme: bearer\n      bearerFormat: PostMax API key\nsecurity:\n  - PostMaxBearer: []\npaths:\n  /oauth/token:
+const openApiSpec = String.raw`openapi: 3.1.0
+info:
+  title: PostMax Developer API
+  version: 1.0.0
+  description: Free developer preview. Current public tools are read-only.
+servers:
+  - url: https://uploadmax.vercel.app/api
+components:
+  securitySchemes:
+    PostMaxBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: PostMax API key
+security:
+  - PostMaxBearer: []
+paths:
+  /oauth/token:
     post:
       summary: Exchange an authorization code or refresh token
       security: []
@@ -34,4 +50,24 @@ export async function GET() { return new Response("openapi: 3.1.0\ninfo:\n  titl
         "200":
           description: Token revoked or already invalid
   /mcp:
-    get:\n      summary: MCP server information\n      responses:\n        \"200\":\n          description: MCP server metadata\n    post:\n      summary: MCP JSON-RPC endpoint\n      description: Supports initialize, ping, tools/list, and tools/call over JSON-RPC 2.0.\n      responses:\n        \"200\":\n          description: JSON-RPC response\n", { headers: { "Content-Type": "application/yaml; charset=utf-8", "Cache-Control": "public, max-age=3600" } }); }
+    get:
+      summary: MCP server information
+      responses:
+        "200":
+          description: MCP server metadata
+    post:
+      summary: MCP JSON-RPC endpoint
+      description: Supports initialize, ping, tools/list, and tools/call over JSON-RPC 2.0.
+      responses:
+        "200":
+          description: JSON-RPC response
+`;
+
+export async function GET() {
+  return new Response(openApiSpec, {
+    headers: {
+      "Content-Type": "application/yaml; charset=utf-8",
+      "Cache-Control": "public, max-age=3600",
+    },
+  });
+}

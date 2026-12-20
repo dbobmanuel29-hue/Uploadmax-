@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { createUserWithEmailAndPassword, reload, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithRedirect, getRedirectResult, updateProfile } from "firebase/auth";
+import { createUserWithEmailAndPassword, reload, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, updateProfile } from "firebase/auth";
 import { getFirebaseAuth, getGoogleProvider, isFirebaseClientConfigured } from "@/lib/firebase/client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -37,38 +37,6 @@ export default function AuthPage({ step }: { step: AuthStep }) {
   const router = useRouter(); const { toast } = useToast();
   const [name, setName] = useState(""); const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [confirm, setConfirm] = useState(""); const [code, setCode] = useState("");
   const [terms, setTerms] = useState(false); const [remember, setRemember] = useState(true); const [loading, setLoading] = useState(false); const [success, setSuccess] = useState(false); const [error, setError] = useState("");
-  useEffect(() => {
-    let active = true;
-    async function completeGoogleRedirect() {
-      try {
-        const auth = getFirebaseAuth();
-        // Wait until Firebase has restored persisted auth state before reading
-        // currentUser. On redirect returns, it may initially still be null.
-        const result = await getRedirectResult(auth);
-        await auth.authStateReady();
-        const user = result?.user ?? auth.currentUser;
-        if (!user || !active) return;
-
-        // A profile API hiccup must not undo a successful Google authentication.
-        try {
-          await saveProfile(user, user.displayName || "");
-        } catch (profileError) {
-          console.error("PostMax profile sync failed after Google sign-in:", profileError);
-          if (active) setError("You're signed in with Google, but your profile is still syncing. Please refresh the workspace in a moment.");
-        }
-        if (active) {
-          router.replace("/app");
-          router.refresh();
-        }
-      } catch (reason) {
-        if (active) setError(friendlyError(reason));
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-    void completeGoogleRedirect();
-    return () => { active = false; };
-  }, []);
   if (step === "onboarding") return <Onboarding/>;
   const info = content[step];
   const isSignup = step === "sign-up" || step === "accept-invite";
@@ -143,10 +111,16 @@ export default function AuthPage({ step }: { step: AuthStep }) {
     if (!isFirebaseClientConfigured()) { setError("Firebase isn't configured yet. Add your Firebase web-app settings first."); return; }
     setLoading(true);
     try {
-      // Redirect sign-in avoids browser pop-up blocking.
-      await signInWithRedirect(getFirebaseAuth(), getGoogleProvider());
+      // Complete Google authentication in this page so the user receives
+      // an immediate, visible result instead of relying on redirect restoration.
+      const credential = await signInWithPopup(getFirebaseAuth(), getGoogleProvider());
+      await saveProfile(credential.user, credential.user.displayName || "");
+      router.replace("/app");
+      router.refresh();
     } catch (reason) {
+      console.error("PostMax Google sign-in failed:", reason);
       setError(friendlyError(reason));
+    } finally {
       setLoading(false);
     }
   }

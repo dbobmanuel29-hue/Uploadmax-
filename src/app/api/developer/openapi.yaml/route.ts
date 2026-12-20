@@ -1,6 +1,7 @@
 export async function GET() { return new Response("openapi: 3.1.0\ninfo:\n  title: PostMax Developer API\n  version: 1.0.0\n  description: Free developer preview. Current public tools are read-only.\nservers:\n  - url: https://uploadmax.vercel.app/api\ncomponents:\n  securitySchemes:\n    PostMaxBearer:\n      type: http\n      scheme: bearer\n      bearerFormat: PostMax API key\nsecurity:\n  - PostMaxBearer: []\npaths:\n  /oauth/token:
     post:
       summary: Exchange an authorization code or refresh token
+      security: []
       requestBody:
         required: true
         content:
@@ -28,6 +29,7 @@ export async function GET() { return new Response("openapi: 3.1.0\ninfo:\n  titl
   /oauth/revoke:
     post:
       summary: Revoke an access or refresh token
+      security: []
       responses:
         "200":
           description: Token revoked or already invalid

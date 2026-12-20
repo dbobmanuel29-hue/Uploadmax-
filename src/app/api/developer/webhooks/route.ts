@@ -14,8 +14,13 @@ function isPrivateAddress(ip: string) {
 export async function GET(request: Request) {
   try {
     const user = await verifyRequestUser(request);
-    const snapshot = await getAdminDb().collection("developerWebhooks").where("uid", "==", user.uid).get();
-    return NextResponse.json({ webhooks: snapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), secret: undefined })) }, { headers: { "Cache-Control": "no-store" } });
+    const db = getAdminDb();
+    const [snapshot, deliveries] = await Promise.all([
+      db.collection("developerWebhooks").where("uid", "==", user.uid).get(),
+      db.collection("developerWebhookDeliveries").where("uid", "==", user.uid).limit(100).get(),
+    ]);
+    const recentDeliveries = deliveries.docs.map(doc => ({ id: doc.id, ...doc.data(), createdAt: doc.data().createdAt?.toDate?.()?.toISOString?.() || null })).sort((a,b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+    return NextResponse.json({ webhooks: snapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), secret: undefined })), deliveries: recentDeliveries }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Authentication required." }, { status: 401 }); }
 }
 export async function POST(request: Request) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { CheckCircle2, Info, X, XCircle } from "lucide-react";
 import { initialNotifications } from "@/lib/demo-data";
 import type { NotificationItem } from "@/lib/types";
@@ -12,6 +12,32 @@ const NotificationContext = createContext<{ notifications: NotificationItem[]; m
 
 export function Providers({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [isOnline, setIsOnline] = useState(true);
+  const [showNetworkNotice, setShowNetworkNotice] = useState(false);
+
+  useEffect(() => {
+    const updateNetwork = () => {
+      const online = navigator.onLine;
+      setIsOnline(online);
+      setShowNetworkNotice(!online);
+    };
+    updateNetwork();
+    window.addEventListener("online", updateNetwork);
+    window.addEventListener("offline", updateNetwork);
+
+    // Register the lightweight cache worker only in production-capable browsers.
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js").catch(() => {
+          // The site remains usable when service workers are unavailable.
+        });
+      }, { once: true });
+    }
+    return () => {
+      window.removeEventListener("online", updateNetwork);
+      window.removeEventListener("offline", updateNetwork);
+    };
+  }, []);
   const [notifications, setNotifications] = useState<NotificationItem[]>(initialNotifications);
   const markRead = useCallback((id: string) => setNotifications(items => items.map(item => item.id === id ? { ...item, read: true } : item)), []);
   const markAllRead = useCallback(() => setNotifications(items => items.map(item => ({ ...item, read: true }))), []);

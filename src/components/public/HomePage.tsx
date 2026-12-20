@@ -29,7 +29,7 @@ function PlatformMark({ name }: { name: PlatformName }) {
 export default function HomePage() {
   return <div className="marketing">
     <SiteHeader active="/" />
-    <main>
+    <main id="main-content" tabIndex={-1}>
       <section className="landing-hero">
         <div className="site-container landing-hero-inner">
           <div className="hero-copy">

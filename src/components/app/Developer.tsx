@@ -29,7 +29,8 @@ export default function DeveloperPage() {
   const [appDescription, setAppDescription] = useState("");
   const [appRedirectUris, setAppRedirectUris] = useState("");
   const [newKeyFor, setNewKeyFor] = useState<string | null>(null);
-  const [keyLabel, setKeyLabel] = useState("Development key");\n  const [keyScopes, setKeyScopes] = useState<string[]>(["workspace:read", "media:read"]);
+  const [keyLabel, setKeyLabel] = useState("Development key");
+  const [keyScopes, setKeyScopes] = useState<string[]>(["workspace:read", "media:read"]);
   const [revealedKey, setRevealedKey] = useState("");
   const [copied, setCopied] = useState(false);
   const [keyTestBusy, setKeyTestBusy] = useState(false);
@@ -38,7 +39,12 @@ export default function DeveloperPage() {
   const [authorizeRedirectUri, setAuthorizeRedirectUri] = useState("");
   const [authorizeUrl, setAuthorizeUrl] = useState("");
   const [pkceVerifier, setPkceVerifier] = useState("");
-  const [pkceBusy, setPkceBusy] = useState(false);\n  const [analytics, setAnalytics] = useState<{totalRequests:number;successfulRequests:number;failedRequests:number;requests:Array<Record<string,unknown>>;audit:Array<Record<string,unknown>>} | null>(null);\n  const [webhooks, setWebhooks] = useState<Array<{id:string;url:string;events:string[];active:boolean}>>([]);\n  const [webhookUrl, setWebhookUrl] = useState("");\n  const [webhookEvents, setWebhookEvents] = useState<string[]>(["media.created"]);\n  const [webhookSecret, setWebhookSecret] = useState("");
+  const [pkceBusy, setPkceBusy] = useState(false);
+  const [analytics, setAnalytics] = useState<{totalRequests:number;successfulRequests:number;failedRequests:number;requests:Array<Record<string,unknown>>;audit:Array<Record<string,unknown>>} | null>(null);
+  const [webhooks, setWebhooks] = useState<Array<{id:string;url:string;events:string[];active:boolean}>>([]);
+  const [webhookUrl, setWebhookUrl] = useState("");
+  const [webhookEvents, setWebhookEvents] = useState<string[]>(["media.created"]);
+  const [webhookSecret, setWebhookSecret] = useState("");
 
   const mcpUrl = typeof window !== "undefined" ? `${window.location.origin}/api/mcp` : "https://uploadmax.vercel.app/api/mcp";
   const activeApps = useMemo(() => apps.filter(app => app.status === "active"), [apps]);
@@ -260,7 +266,9 @@ export default function DeveloperPage() {
     { id: "applications", label: "Applications", icon: Code2 },
     { id: "mcp", label: "AI & MCP", icon: Sparkles },
     { id: "oauth", label: "OAuth 2.1", icon: ShieldCheck },
-    { id: "api", label: "API reference", icon: BookOpen },\n    { id: "analytics", label: "Usage analytics", icon: RefreshCw },\n    { id: "webhooks", label: "Webhooks", icon: Server },
+    { id: "api", label: "API reference", icon: BookOpen },
+    { id: "analytics", label: "Usage analytics", icon: RefreshCw },
+    { id: "webhooks", label: "Webhooks", icon: Server },
   ];
 
   return <div className="space-y-6">

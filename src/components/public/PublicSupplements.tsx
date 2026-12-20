@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { ArrowRight, ArrowUpRight, BookOpen, CalendarDays, CloudUpload, MessageCircle, ShieldCheck, Sparkles } from "lucide-react";
 import { Reveal } from "@/components/motion";
+import { PublicAccountLink } from "./SiteChrome";
 
 const cardClass = "h-full rounded-[14px] border border-border bg-surface p-6 shadow-[var(--shadow)] transition-transform duration-300 hover:-translate-y-1";
 
@@ -32,12 +33,12 @@ export function CommunityReviewsSection() {
 
 export function PublicSupplement({ slug }: { slug: string }) {
   const links = [
-    { icon: Sparkles, title: "Create content", text: "Prepare content for the channels you manage.", href: "/auth/sign-up" },
-    { icon: CalendarDays, title: "Plan ahead", text: "Organize your publishing workflow.", href: "/auth/sign-up" },
-    { icon: CloudUpload, title: "Organize media", text: "Keep your original assets together.", href: "/auth/sign-up" },
-    { icon: ShieldCheck, title: "Your account", text: "Set up your own PostMax workspace.", href: "/auth/sign-up" },
+    { icon: Sparkles, title: "Create content", text: "Prepare content for the channels you manage." },
+    { icon: CalendarDays, title: "Plan ahead", text: "Organize your publishing workflow." },
+    { icon: CloudUpload, title: "Organize media", text: "Keep your original assets together." },
+    { icon: ShieldCheck, title: "Your account", text: "Set up your own PostMax workspace." },
   ];
-  return <section className="marketing-section"><div className="site-container"><div className="marketing-section-top"><div><div className="eyebrow">KEEP EXPLORING POSTMAX</div><h2 className="marketing-title">A workspace for your next move.</h2></div><p className="marketing-muted max-w-[360px] text-[13px]">Choose where you would like to begin.</p></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{links.map(item=><Link href={item.href} key={item.title} className={cardClass}><item.icon size={20} className="text-brand"/><h3 className="mt-4 text-[14px] font-extrabold">{item.title}</h3><p className="mt-2 text-[11px] leading-relaxed text-muted">{item.text}</p><span className="mt-4 inline-flex items-center gap-1 text-[11px] font-bold text-brand">Get started <ArrowUpRight size={13}/></span></Link>)}</div></div></section>;
+  return <section className="marketing-section"><div className="site-container"><div className="marketing-section-top"><div><div className="eyebrow">KEEP EXPLORING POSTMAX</div><h2 className="marketing-title">A workspace for your next move.</h2></div><p className="marketing-muted max-w-[360px] text-[13px]">Choose where you would like to begin.</p></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{links.map(item=><PublicAccountLink key={item.title} className={cardClass}><item.icon size={20} className="text-brand"/><h3 className="mt-4 text-[14px] font-extrabold">{item.title}</h3><p className="mt-2 text-[11px] leading-relaxed text-muted">{item.text}</p><span className="mt-4 inline-flex items-center gap-1 text-[11px] font-bold text-brand">Continue <ArrowUpRight size={13}/></span></PublicAccountLink>)}</div></div></section>;
 }
 
 export function ExploreMoreSection() {

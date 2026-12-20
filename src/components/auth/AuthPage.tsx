@@ -42,17 +42,23 @@ export default function AuthPage({ step }: { step: AuthStep }) {
     async function completeGoogleRedirect() {
       try {
         const auth = getFirebaseAuth();
+        // Wait until Firebase has restored persisted auth state before reading
+        // currentUser. On redirect returns, it may initially still be null.
         const result = await getRedirectResult(auth);
-        // Some browsers restore the Firebase session even when the redirect
-        // result object is empty. Check the restored session as a fallback.
+        await auth.authStateReady();
         const user = result?.user ?? auth.currentUser;
-        if (user) {
-          if (active) setLoading(true);
+        if (!user || !active) return;
+
+        // A profile API hiccup must not undo a successful Google authentication.
+        try {
           await saveProfile(user, user.displayName || "");
-          if (active) {
-            router.replace("/app");
-            router.refresh();
-          }
+        } catch (profileError) {
+          console.error("PostMax profile sync failed after Google sign-in:", profileError);
+          if (active) setError("You're signed in with Google, but your profile is still syncing. Please refresh the workspace in a moment.");
+        }
+        if (active) {
+          router.replace("/app");
+          router.refresh();
         }
       } catch (reason) {
         if (active) setError(friendlyError(reason));

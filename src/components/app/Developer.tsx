@@ -41,7 +41,8 @@ export default function DeveloperPage() {
   const [pkceVerifier, setPkceVerifier] = useState("");
   const [pkceBusy, setPkceBusy] = useState(false);
   const [analytics, setAnalytics] = useState<{totalRequests:number;successfulRequests:number;failedRequests:number;requests:Array<Record<string,unknown>>;audit:Array<Record<string,unknown>>} | null>(null);
-  const [webhooks, setWebhooks] = useState<Array<{id:string;url:string;events:string[];active:boolean}>>([]);\n  const [webhookDeliveries, setWebhookDeliveries] = useState<Array<Record<string,unknown>>>([]);
+  const [webhooks, setWebhooks] = useState<Array<{id:string;url:string;events:string[];active:boolean}>>([]);
+  const [webhookDeliveries, setWebhookDeliveries] = useState<Array<Record<string,unknown>>>([]);
   const [webhookUrl, setWebhookUrl] = useState("");
   const [webhookEvents, setWebhookEvents] = useState<string[]>(["media.created"]);
   const [webhookSecret, setWebhookSecret] = useState("");
@@ -137,7 +138,8 @@ export default function DeveloperPage() {
       const response = await fetch("/api/developer/webhooks", { headers: await authHeaders(), cache: "no-store" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not load webhooks.");
-      setWebhooks(data.webhooks || []);\n      setWebhookDeliveries(data.deliveries || []);
+      setWebhooks(data.webhooks || []);
+      setWebhookDeliveries(data.deliveries || []);
     } catch (error) { toast("Webhooks", error instanceof Error ? error.message : "Could not load webhooks.", "error"); }
   }
 

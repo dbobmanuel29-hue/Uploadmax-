@@ -25,7 +25,8 @@ export function TeamPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [inviteUrl, setInviteUrl] = useState("");\n  const [newWorkspaceName, setNewWorkspaceName] = useState("");\n  const [creatingWorkspace, setCreatingWorkspace] = useState(false);
+  const [inviteUrl, setInviteUrl] = useState("");
+  const [newWorkspaceName, setNewWorkspaceName] = useState("");\n  const [creatingWorkspace, setCreatingWorkspace] = useState(false);
   const selectedWorkspace = workspaces.find(item => item.id === workspaceId);
   const canManage = selectedWorkspace?.role === "owner" || selectedWorkspace?.role === "admin";
   const isOwner = selectedWorkspace?.role === "owner";

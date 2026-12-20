@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { getFirebaseAuth } from "@/lib/firebase/client";
 import Link from "next/link";
@@ -9,7 +9,7 @@ import { Brand } from "@/components/ui";
 
 const nav = [{ label: "Home", href: "/" }, { label: "Features", href: "/features" }, { label: "Pricing", href: "/pricing" }, { label: "About", href: "/about" }, { label: "Contact", href: "/contact" }, { label: "Help", href: "/help" }];
 
-export function PublicAccountLink({ className = "btn btn-primary", children, signedInLabel = "Open workspace" }: { className?: string; children: React.ReactNode; signedInLabel?: string }) {
+export function PublicAccountLink({ className = "btn btn-primary", children, signedInLabel = "Open workspace" }: { className?: string; children: ReactNode; signedInLabel?: string }) {
   const [signedIn, setSignedIn] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   useEffect(() => {

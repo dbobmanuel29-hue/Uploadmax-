@@ -34,7 +34,7 @@ export async function GET(request: Request) {
     keys.docs.forEach(doc => {
       const data = doc.data();
       const list = keysByApp.get(String(data.appId)) || [];
-      list.push({ id: doc.id, label: data.label || "API key", prefix: data.prefix, scopes: data.scopes || [], active: data.active === true, createdAt: data.createdAt?.toDate?.()?.toISOString?.() || null });
+      list.push({ id: doc.id, label: data.label || "API key", prefix: data.prefix, scopes: data.scopes || [], active: data.active === true, createdAt: data.createdAt?.toDate?.()?.toISOString?.() || null, lastUsedAt: data.lastUsedAt?.toDate?.()?.toISOString?.() || null });
       keysByApp.set(String(data.appId), list);
     });
     return NextResponse.json({ applications: apps.docs.map(doc => ({ id: doc.id, ...doc.data(), keys: keysByApp.get(doc.id) || [] })) });

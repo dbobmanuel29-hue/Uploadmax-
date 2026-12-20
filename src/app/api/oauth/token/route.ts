@@ -48,6 +48,7 @@ export async function POST(request: Request) {
     const code = form.get("code") || "";
     const redirectUri = form.get("redirect_uri") || "";
     const verifier = form.get("code_verifier") || "";
+    if (!(client.data()?.redirectUris || []).includes(redirectUri)) return errorResponse("redirect_uri is no longer registered for this client.");
     if (!code.startsWith("pm_code_") || verifier.length < 43 || verifier.length > 128 || !/^[A-Za-z0-9._~-]+$/.test(verifier)) return errorResponse("Invalid authorization code or PKCE verifier.");
     const codeRef = db.collection("oauthAuthorizationCodes").doc(hash(code));
     const accessTokens = issueTokens();

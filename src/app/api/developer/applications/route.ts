@@ -113,6 +113,32 @@ export async function PATCH(request: Request) {
     const body = await request.json();
     const db = getAdminDb();
 
+    if (body.action === "update-application" || body.action === "set-application-status") {
+      const appId = String(body.applicationId || "");
+      const ref = db.collection("users").doc(user.uid).collection("developerApps").doc(appId);
+      const app = await ref.get();
+      if (!app.exists || app.data()?.status === "deleted") return jsonError("Application not found.", 404);
+      if (body.action === "update-application") {
+        const name = typeof body.name === "string" ? body.name.trim().slice(0, 70) : String(app.data()?.name || "");
+        const description = typeof body.description === "string" ? body.description.trim().slice(0, 240) : String(app.data()?.description || "");
+        if (name.length < 2) return jsonError("Application name must contain at least 2 characters.");
+        await ref.update({ name, description, updatedAt: FieldValue.serverTimestamp() });
+        await db.collection("oauthClients").doc(appId).set({ name, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+        await db.collection("developerAuditLogs").add({ uid: user.uid, action: "application.updated", targetId: appId, createdAt: FieldValue.serverTimestamp() });
+        return NextResponse.json({ success: true, name, description });
+      }
+      const status = body.status === "paused" ? "paused" : body.status === "active" ? "active" : "";
+      if (!status) return jsonError("Status must be active or paused.");
+      const batch = db.batch();
+      batch.update(ref, { status, updatedAt: FieldValue.serverTimestamp() });
+      batch.set(db.collection("oauthClients").doc(appId), { status, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      const keys = await db.collection("developerApiKeys").where("uid", "==", user.uid).get();
+      keys.docs.filter(doc => doc.data().appId === appId).forEach(doc => batch.update(doc.ref, { active: status === "active", pausedByApplication: status !== "active", updatedAt: FieldValue.serverTimestamp() }));
+      await batch.commit();
+      await db.collection("developerAuditLogs").add({ uid: user.uid, action: status === "active" ? "application.activated" : "application.paused", targetId: appId, createdAt: FieldValue.serverTimestamp() });
+      return NextResponse.json({ success: true, status });
+    }
+
     if (body.action === "revoke-key") {
       const keyId = String(body.keyId || "");
       const ref = db.collection("developerApiKeys").doc(keyId);

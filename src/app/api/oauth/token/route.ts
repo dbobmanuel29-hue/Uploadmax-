@@ -59,7 +59,11 @@ export async function POST(request: Request) {
         if (!snapshot.exists || !data || data.used || data.clientId !== clientId || data.redirectUri !== redirectUri || data.expiresAt.toMillis() <= Date.now()) throw new Error("invalid_grant");
         const challenge = createHash("sha256").update(verifier).digest("base64url");
         if (challenge !== data.codeChallenge) throw new Error("invalid_grant");
+        const grantRef = db.collection("users").doc(data.uid).collection("authorizedApps").doc(clientId);
+        const grant = await transaction.get(grantRef);
+        if (!grant.exists || grant.data()?.status !== "pending") throw new Error("invalid_grant");
         transaction.update(codeRef, { used: true, usedAt: FieldValue.serverTimestamp() });
+        transaction.update(grantRef, { status: "active", updatedAt: FieldValue.serverTimestamp() });
         return { uid: data.uid as string, scopes: (data.scopes || []) as string[] };
       });
     } catch { return errorResponse("Authorization code is invalid, expired or already used."); }
@@ -77,6 +81,9 @@ export async function POST(request: Request) {
         const snapshot = await transaction.get(refreshRef);
         const data = snapshot.data();
         if (!snapshot.exists || !data || !data.active || data.clientId !== clientId || data.expiresAt.toMillis() <= Date.now()) throw new Error("invalid_grant");
+        const grantRef = db.collection("users").doc(data.uid).collection("authorizedApps").doc(clientId);
+        const grant = await transaction.get(grantRef);
+        if (!grant.exists || grant.data()?.status !== "active") throw new Error("invalid_grant");
         const familyRef = db.collection("oauthTokenFamilies").doc(data.familyId);
         const family = await transaction.get(familyRef);
         if (!family.exists || family.data()?.active !== true) throw new Error("invalid_grant");

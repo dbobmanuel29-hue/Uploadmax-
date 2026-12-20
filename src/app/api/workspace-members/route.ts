@@ -58,12 +58,19 @@ export async function PATCH(request: Request) {
     const membershipRef = context.db.collection("users").doc(targetUid)
       .collection("workspaceMemberships").doc(workspaceId);
     await context.db.runTransaction(async transaction => {
-      const fresh = await transaction.get(targetRef);
+      const [actorSnapshot, fresh] = await Promise.all([
+        transaction.get(context.memberRef),
+        transaction.get(targetRef),
+      ]);
+      const actorRole = actorSnapshot.data()?.role;
       const freshRole = fresh.data()?.role;
+      if (!actorSnapshot.exists || actorSnapshot.data()?.status !== "active" || !isWorkspaceRole(actorRole) || !["owner", "admin"].includes(actorRole)) {
+        throw new Error("Your workspace permissions changed. Refresh and try again.");
+      }
       if (!fresh.exists || fresh.data()?.status !== "active" || freshRole === "owner" || !isWorkspaceRole(freshRole)) {
         throw new Error("This member's role changed. Refresh and try again.");
       }
-      if (context.role === "admin" && freshRole === "admin") {
+      if (actorRole === "admin" && (freshRole === "admin" || nextRole === "admin")) {
         throw new Error("Only the workspace owner can change administrator access.");
       }
       transaction.update(targetRef, { role: nextRole, updatedAt: FieldValue.serverTimestamp() });
@@ -97,10 +104,19 @@ export async function DELETE(request: Request) {
     const membershipRef = context.db.collection("users").doc(targetUid)
       .collection("workspaceMemberships").doc(workspaceId);
     await context.db.runTransaction(async transaction => {
-      const fresh = await transaction.get(targetRef);
+      const [actorSnapshot, fresh] = await Promise.all([
+        transaction.get(context.memberRef),
+        transaction.get(targetRef),
+      ]);
+      const actorRole = actorSnapshot.data()?.role;
       const freshRole = fresh.data()?.role;
-      if (!fresh.exists || freshRole === "owner" || !isWorkspaceRole(freshRole)) throw new Error("This member cannot be removed.");
-      if (context.role === "admin" && freshRole === "admin") throw new Error("Only the workspace owner can remove an administrator.");
+      if (!actorSnapshot.exists || actorSnapshot.data()?.status !== "active" || !isWorkspaceRole(actorRole) || !["owner", "admin"].includes(actorRole)) {
+        throw new Error("Your workspace permissions changed. Refresh and try again.");
+      }
+      if (!fresh.exists || fresh.data()?.status !== "active" || freshRole === "owner" || !isWorkspaceRole(freshRole)) {
+        throw new Error("This member cannot be removed.");
+      }
+      if (actorRole === "admin" && freshRole === "admin") throw new Error("Only the workspace owner can remove an administrator.");
       transaction.delete(targetRef);
       transaction.delete(membershipRef);
     });

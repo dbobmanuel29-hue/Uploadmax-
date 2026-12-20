@@ -46,3 +46,14 @@ export function PublicSupplement({ slug }: { slug: string }) {
   }
   return null;
 }
+
+
+export function ExploreMoreSection() {
+  const items = [
+    { icon: WandSparkles, eyebrow: "CREATE", title: "Turn ideas into ready-to-share content", text: "Shape captions, choose media, and tailor each post to the channel where it belongs.", href: "/app/create", label: "Open the composer" },
+    { icon: CalendarDays, eyebrow: "PLAN", title: "Give every good idea a place in the week", text: "Build a realistic publishing rhythm and see what is coming before the week gets busy.", href: "/app/calendar", label: "View the calendar" },
+    { icon: UsersRound, eyebrow: "COLLABORATE", title: "Bring the right people into the process", text: "Keep reviews, responsibilities, and shared work moving in one team space.", href: "/app/team", label: "Explore team tools" },
+    { icon: BarChart3, eyebrow: "LEARN", title: "Make your next move with more clarity", text: "Review the signals that matter and turn performance into better decisions.", href: "/app/analytics", label: "See sample analytics" },
+  ];
+  return <section className="marketing-section pt-0"><div className="site-container"><Reveal><div className="marketing-section-top"><div><div className="eyebrow">KEEP EXPLORING POSTMAX</div><h2 className="marketing-title">A little more room to make progress.</h2></div><p className="marketing-muted max-w-[360px] text-[13px]">Move from reading about the product to exploring the workflows behind it. These links open the interactive frontend preview.</p></div></Reveal><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{items.map((item, index) => <Reveal key={item.eyebrow} delay={index * 85}><Link href={item.href} className={cardClass + " group block"}><span className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--soft)] text-brand transition-transform duration-300 group-hover:-rotate-6"><item.icon size={19}/></span><span className="mt-5 block text-[9px] font-extrabold tracking-[.14em] text-[#6a9b74]">{item.eyebrow}</span><h3 className="mt-2 text-[15px] font-extrabold leading-snug">{item.title}</h3><p className="marketing-muted mt-2 text-[11px] leading-relaxed">{item.text}</p><span className="mt-5 inline-flex items-center gap-1 text-[11px] font-bold text-brand">{item.label} <ArrowUpRight size={13}/></span></Link></Reveal>)}</div></div></section>;
+}

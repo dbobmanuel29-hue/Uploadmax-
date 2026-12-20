@@ -14,7 +14,7 @@ export async function dispatchDeveloperWebhook(uid: string, event: string, paylo
     let outcome = "failed";
     let responseText = "";
     try {
-      const response = await fetch(String(data.url), { method: "POST", headers: { "Content-Type": "application/json", "X-PostMax-Event": event, "X-PostMax-Delivery": id, "X-PostMax-Signature": `sha256=${signature}` }, body, signal: AbortSignal.timeout(8000) });
+      const response = await fetch(String(data.url), { method: "POST", headers: { "Content-Type": "application/json", "X-PostMax-Event": event, "X-PostMax-Delivery": id, "X-PostMax-Signature": `sha256=${signature}` }, body, signal: AbortSignal.timeout(8000), redirect: "manual" });
       status = response.status;
       outcome = response.ok ? "delivered" : "failed";
       responseText = (await response.text()).slice(0, 500);

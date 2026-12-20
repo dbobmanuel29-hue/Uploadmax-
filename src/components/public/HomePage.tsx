@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight, CalendarDays, CheckCircle2, CloudUpload, MessageCircle, ShieldCheck, Sparkles, UsersRound, BarChart3 } from "lucide-react";
-import { CommunityReviewsSection } from "./PublicSupplements";
+import { CommunityReviewsSection } from "./ReviewSection";
 import { PublicAccountLink, SiteFooter, SiteHeader } from "./SiteChrome";
 
 const features = [

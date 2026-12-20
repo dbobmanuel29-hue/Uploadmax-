@@ -3,16 +3,21 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Globe2 } from "lucide-react";
 
-type CurrencyCode = "USD" | "NGN" | "GBP" | "EUR" | "CAD" | "AUD" | "GHS" | "KES" | "ZAR" | "INR";
+type CurrencyCode = string;
 type CurrencyContextValue = { currency: CurrencyCode; setCurrency: (currency: CurrencyCode) => void; format: (amount: number) => string; rateDate: string | null; loading: boolean };
 const CurrencyContext = createContext<CurrencyContextValue | null>(null);
 const currencies: { code: CurrencyCode; label: string }[] = [
-  { code: "USD", label: "USD · US Dollar" }, { code: "NGN", label: "NGN · Nigerian Naira" },
-  { code: "GBP", label: "GBP · British Pound" }, { code: "EUR", label: "EUR · Euro" },
-  { code: "CAD", label: "CAD · Canadian Dollar" }, { code: "AUD", label: "AUD · Australian Dollar" },
-  { code: "GHS", label: "GHS · Ghanaian Cedi" }, { code: "KES", label: "KES · Kenyan Shilling" },
-  { code: "ZAR", label: "ZAR · South African Rand" }, { code: "INR", label: "INR · Indian Rupee" },
-];
+  ["USD", "US Dollar"], ["NGN", "Nigerian Naira"], ["GBP", "British Pound"], ["EUR", "Euro"],
+  ["CAD", "Canadian Dollar"], ["AUD", "Australian Dollar"], ["GHS", "Ghanaian Cedi"], ["KES", "Kenyan Shilling"],
+  ["ZAR", "South African Rand"], ["INR", "Indian Rupee"], ["JPY", "Japanese Yen"], ["CNY", "Chinese Yuan"],
+  ["CHF", "Swiss Franc"], ["AED", "UAE Dirham"], ["SAR", "Saudi Riyal"], ["XOF", "West African CFA Franc"],
+  ["XAF", "Central African CFA Franc"], ["BRL", "Brazilian Real"], ["MXN", "Mexican Peso"], ["NZD", "New Zealand Dollar"],
+  ["SGD", "Singapore Dollar"], ["HKD", "Hong Kong Dollar"], ["SEK", "Swedish Krona"], ["NOK", "Norwegian Krone"],
+  ["DKK", "Danish Krone"], ["PLN", "Polish Zloty"], ["TRY", "Turkish Lira"], ["EGP", "Egyptian Pound"],
+  ["UGX", "Ugandan Shilling"], ["TZS", "Tanzanian Shilling"], ["RWF", "Rwandan Franc"], ["ZMW", "Zambian Kwacha"],
+  ["SLL", "Sierra Leonean Leone"], ["PHP", "Philippine Peso"], ["IDR", "Indonesian Rupiah"], ["MYR", "Malaysian Ringgit"],
+  ["THB", "Thai Baht"], ["KRW", "South Korean Won"], ["PKR", "Pakistani Rupee"],
+].map(([code, name]) => ({ code, label: `${code} · ${name}` }));
 
 export function PricingCurrencyProvider({ children }: { children: ReactNode }) {
   const [currency, setCurrency] = useState<CurrencyCode>("USD");

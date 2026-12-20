@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { browserLocalPersistence, browserSessionPersistence, createUserWithEmailAndPassword, reload, sendEmailVerification, sendPasswordResetEmail, setPersistence, signInWithEmailAndPassword, signInWithPopup, updateProfile } from "firebase/auth";
 import { getFirebaseAuth, getGoogleProvider, isFirebaseClientConfigured } from "@/lib/firebase/client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, BarChart3, CalendarDays, Check, CheckCircle2, CloudUpload, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail, ShieldCheck, Sparkles, UsersRound } from "lucide-react";
 import { Brand } from "@/components/ui";
 import { Reveal } from "@/components/motion";
@@ -34,7 +34,7 @@ function PasswordField({ id, label, value, onChange, placeholder = "Enter your p
 function GoogleButton({ onGoogle, disabled }: { onGoogle: () => void; disabled: boolean }) { return <button type="button" disabled={disabled} className="btn btn-outline !min-h-[44px] w-full" onClick={onGoogle}><span className="font-display text-[17px] font-extrabold text-[#4285f4]">G</span> Continue with Google</button>; }
 
 export default function AuthPage({ step }: { step: AuthStep }) {
-  const router = useRouter(); const { toast } = useToast();
+  const router = useRouter(); const searchParams = useSearchParams(); const { toast } = useToast();\n  const requestedRedirect = searchParams.get("redirect") || "";\n  const postAuthDestination = requestedRedirect.startsWith("/oauth/authorize?") && !requestedRedirect.startsWith("//") ? requestedRedirect : "/app";
   const [name, setName] = useState(""); const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [confirm, setConfirm] = useState(""); const [code, setCode] = useState("");
   const [terms, setTerms] = useState(false); const [remember, setRemember] = useState(true); const [loading, setLoading] = useState(false); const [success, setSuccess] = useState(false); const [error, setError] = useState("");
   if (step === "onboarding") return <Onboarding/>;
@@ -80,7 +80,7 @@ export default function AuthPage({ step }: { step: AuthStep }) {
       } else if (step === "sign-in") {
         const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
         await saveProfile(credential.user, credential.user.displayName || "");
-        router.push(credential.user.emailVerified ? "/app" : "/auth/verify-email");
+        router.push(credential.user.emailVerified ? postAuthDestination : "/auth/verify-email");
       } else if (step === "forgot-password") {
         await sendPasswordResetEmail(auth, email.trim());
         setSuccess(true);
@@ -120,7 +120,7 @@ export default function AuthPage({ step }: { step: AuthStep }) {
       await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
       const credential = await signInWithPopup(auth, getGoogleProvider());
       await saveProfile(credential.user, credential.user.displayName || "");
-      router.replace("/app");
+      router.replace(postAuthDestination);
       router.refresh();
     } catch (reason) {
       console.error("PostMax Google sign-in failed:", reason);

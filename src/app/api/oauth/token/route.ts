@@ -84,6 +84,8 @@ export async function POST(request: Request) {
         const grantRef = db.collection("users").doc(data.uid).collection("authorizedApps").doc(clientId);
         const grant = await transaction.get(grantRef);
         if (!grant.exists || grant.data()?.status !== "active") throw new Error("invalid_grant");
+        const grantedScopes = (grant.data()?.scopes || []) as string[];
+        if ((data.scopes || []).some((scope: string) => !grantedScopes.includes(scope))) throw new Error("invalid_grant");
         const familyRef = db.collection("oauthTokenFamilies").doc(data.familyId);
         const family = await transaction.get(familyRef);
         if (!family.exists || family.data()?.active !== true) throw new Error("invalid_grant");

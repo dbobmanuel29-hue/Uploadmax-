@@ -32,7 +32,10 @@ async function authenticate(request: Request) {
     if (!client.exists || client.data()?.status !== "active") return null;
     const grant = await db.collection("users").doc(String(data.uid)).collection("authorizedApps").doc(String(data.clientId)).get();
     if (!grant.exists || grant.data()?.status !== "active") return null;
-    return { uid: String(data.uid), scopes: (data.scopes || []) as string[] };
+    const scopes = (data.scopes || []) as string[];
+    const grantedScopes = (grant.data()?.scopes || []) as string[];
+    if (scopes.some(scope => !grantedScopes.includes(scope))) return null;
+    return { uid: String(data.uid), scopes };
   }
   return null;
 }

@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminDb, isFirebaseAdminConfigured, verifyRequestUser } from "@/lib/firebase/admin";
 
@@ -32,13 +32,15 @@ export async function POST(request: Request) {
     const name = typeof body.name === "string" ? body.name.trim().slice(0, 240) : "";
     const secureUrl = typeof body.secureUrl === "string" ? body.secureUrl : "";
     const publicId = typeof body.publicId === "string" ? body.publicId : "";
+    const version = typeof body.version === "string" || typeof body.version === "number" ? String(body.version) : "";
+    const uploadSignature = typeof body.signature === "string" ? body.signature : "";
     const resourceType = body.resourceType === "video" ? "video" : body.resourceType === "image" ? "image" : "";
     const bytes = Number(body.bytes);
     const format = typeof body.format === "string" ? body.format.slice(0, 20) : "";
     const width = Number(body.width) || null;
     const height = Number(body.height) || null;
 
-    if (!name || !publicId || !resourceType || !Number.isFinite(bytes) || bytes <= 0) {
+    if (!name || !publicId || !version || !uploadSignature || !resourceType || !Number.isFinite(bytes) || bytes <= 0) {
       return Response.json({ error: "The uploaded file details are incomplete." }, { status: 400 });
     }
     if (!publicId.startsWith(`postmax/${user.uid}/`)) {
@@ -48,6 +50,15 @@ export async function POST(request: Request) {
     try { parsedUrl = new URL(secureUrl); } catch { return Response.json({ error: "Invalid media URL." }, { status: 400 }); }
     if (parsedUrl.protocol !== "https:" || parsedUrl.hostname !== "res.cloudinary.com") {
       return Response.json({ error: "Only secure Cloudinary media URLs can be saved." }, { status: 400 });
+    }
+
+    const apiSecret = process.env.CLOUDINARY_API_SECRET;
+    if (!apiSecret) return Response.json({ error: "Cloudinary server credentials are not configured." }, { status: 503 });
+    const expectedSignature = createHash("sha1").update(`public_id=${publicId}&version=${version}${apiSecret}`).digest("hex");
+    const supplied = Buffer.from(uploadSignature, "hex");
+    const expected = Buffer.from(expectedSignature, "hex");
+    if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+      return Response.json({ error: "Cloudinary could not verify this uploaded file." }, { status: 403 });
     }
 
     const id = createHash("sha256").update(publicId).digest("hex");

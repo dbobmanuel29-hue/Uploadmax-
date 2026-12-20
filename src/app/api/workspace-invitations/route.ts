@@ -1,0 +1,75 @@
+import { createHash, randomBytes } from "node:crypto";
+import { FieldValue, Timestamp } from "firebase-admin/firestore";
+import { isWorkspaceRole, requireWorkspaceRole, workspaceErrorResponse, type WorkspaceRole } from "@/lib/firebase/workspaces";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json().catch(() => ({}));
+    const workspaceId = typeof body.workspaceId === "string" ? body.workspaceId : "";
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase().slice(0, 254) : "";
+    const role = body.role;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !isWorkspaceRole(role) || role === "owner") {
+      return Response.json({ error: "Enter a valid email and a non-owner workspace role." }, { status: 400 });
+    }
+
+    const context = await requireWorkspaceRole(request, workspaceId, ["owner", "admin"]);
+    if (context.role === "admin" && role === "admin") {
+      return Response.json({ error: "Only the workspace owner can invite another administrator." }, { status: 403 });
+    }
+
+    const pending = await context.workspaceRef.collection("invitations")
+      .where("email", "==", email).where("status", "==", "pending").limit(1).get();
+    if (!pending.empty) return Response.json({ error: "A pending invitation already exists for this email." }, { status: 409 });
+
+    const token = randomBytes(32).toString("base64url");
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const inviteRef = context.workspaceRef.collection("invitations").doc(tokenHash);
+    const expiresAt = Timestamp.fromMillis(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    await inviteRef.create({
+      workspaceId,
+      email,
+      role,
+      status: "pending",
+      invitedBy: context.user.uid,
+      createdAt: FieldValue.serverTimestamp(),
+      expiresAt,
+    });
+
+    const origin = process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
+    const inviteUrl = new URL("/auth/accept-invite", origin);
+    inviteUrl.searchParams.set("token", token);
+
+    return Response.json({
+      ok: true,
+      invitation: { email, role, expiresAt: expiresAt.toDate().toISOString() },
+      inviteUrl: inviteUrl.toString(),
+      delivery: "copy_link",
+      note: "Email delivery is not configured yet. Share this private link with the invited person.",
+    }, { status: 201, headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    return workspaceErrorResponse(error);
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const body = await request.json().catch(() => ({}));
+    const workspaceId = typeof body.workspaceId === "string" ? body.workspaceId : "";
+    const tokenHash = typeof body.tokenHash === "string" ? body.tokenHash : "";
+    if (!/^[a-f0-9]{64}$/.test(tokenHash)) return Response.json({ error: "A valid invitation reference is required." }, { status: 400 });
+    const context = await requireWorkspaceRole(request, workspaceId, ["owner", "admin"]);
+    const inviteRef = context.workspaceRef.collection("invitations").doc(tokenHash);
+    const invite = await inviteRef.get();
+    if (!invite.exists || invite.data()?.status !== "pending") return Response.json({ error: "Pending invitation not found." }, { status: 404 });
+    if (context.role === "admin" && invite.data()?.role === "admin") {
+      return Response.json({ error: "Only the workspace owner can revoke an administrator invitation." }, { status: 403 });
+    }
+    await inviteRef.update({ status: "revoked", revokedAt: FieldValue.serverTimestamp(), revokedBy: context.user.uid });
+    return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    return workspaceErrorResponse(error);
+  }
+}

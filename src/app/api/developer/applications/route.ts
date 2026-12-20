@@ -66,6 +66,7 @@ export async function POST(request: Request) {
         name, description, redirectUris, status: "active", createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
       });
       await db.collection("oauthClients").doc(id).set({ ownerUid: user.uid, name, redirectUris, status: "active", createdAt: FieldValue.serverTimestamp() });
+      await db.collection("developerAuditLogs").add({ uid: user.uid, action: "application.created", targetId: id, createdAt: FieldValue.serverTimestamp() });
       try { await dispatchDeveloperWebhook(user.uid, "application.created", { applicationId: id, name }); } catch {}
       return NextResponse.json({ application: { id, name, description, redirectUris, status: "active" } }, { status: 201 });
     }
@@ -103,6 +104,7 @@ export async function POST(request: Request) {
         uid: user.uid, appId, label, prefix: secret.slice(0, 15), scopes, active: true,
         createdAt: FieldValue.serverTimestamp(),
       });
+      await db.collection("developerAuditLogs").add({ uid: user.uid, action: "api_key.created", targetId: appId, label, scopes, createdAt: FieldValue.serverTimestamp() });
       try { await dispatchDeveloperWebhook(user.uid, "api_key.created", { applicationId: appId, label, prefix: secret.slice(0, 15), scopes }); } catch {}
       return NextResponse.json({ key: secret, prefix: secret.slice(0, 15), scopes }, { status: 201 });
     }

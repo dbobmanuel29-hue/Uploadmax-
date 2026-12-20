@@ -1,7 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminDb, isFirebaseAdminConfigured, verifyRequestUser } from "@/lib/firebase/admin";
-import { dispatchDeveloperWebhook } from "@/lib/developer/webhooks";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -66,6 +65,7 @@ export async function POST(request: Request) {
 
     const id = createHash("sha256").update(publicId).digest("hex");
     const ref = mediaCollection(user.uid).doc(id);
+    const existing = await ref.get();
     const data = {
       name,
       secureUrl,
@@ -79,7 +79,9 @@ export async function POST(request: Request) {
       duration: Number(body.duration) || null,
       folder: "Unsorted",
       collection: "Unsorted",
-      createdAt: FieldValue.serverTimestamp(),
+      createdAt: existing.exists
+        ? existing.data()?.createdAt || FieldValue.serverTimestamp()
+        : FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     };
     await ref.set(data, { merge: true });

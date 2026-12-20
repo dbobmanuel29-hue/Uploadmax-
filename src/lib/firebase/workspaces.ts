@@ -10,7 +10,12 @@ export function isWorkspaceRole(value: unknown): value is WorkspaceRole {
 
 export async function requireWorkspaceRole(request: Request, workspaceId: string, allowed: WorkspaceRole[]) {
   if (!isFirebaseAdminConfigured()) throw Object.assign(new Error("Firebase server credentials are not configured."), { status: 503 });
-  let user;\n  try { user = await verifyRequestUser(request); }\n  catch { throw Object.assign(new Error("Authentication required."), { status: 401 }); }
+  let user: Awaited<ReturnType<typeof verifyRequestUser>>;
+  try {
+    user = await verifyRequestUser(request);
+  } catch {
+    throw Object.assign(new Error("Authentication required."), { status: 401 });
+  }
   if (!workspaceId || workspaceId.length > 128) throw Object.assign(new Error("A valid workspaceId is required."), { status: 400 });
 
   const db = getAdminDb();

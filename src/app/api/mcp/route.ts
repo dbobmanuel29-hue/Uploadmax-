@@ -20,7 +20,7 @@ async function authenticate(request: Request) {
     if (!key.exists || !data?.active) return null;
     const app = await getAdminDb().collection("users").doc(String(data.uid)).collection("developerApps").doc(String(data.appId)).get();
     if (!app.exists || app.data()?.status !== "active") return null;
-    return { uid: String(data.uid), appId: String(data.appId), scopes: (data.scopes || []) as string[] };
+    return { uid: String(data.uid), appId: String(data.appId), scopes: (data.scopes || []) as string[], keyHash: hash };
   }
   if (token.startsWith("pm_at_")) {
     const db = getAdminDb();
@@ -71,7 +71,7 @@ export async function POST(request: Request) {
     const origin = new URL(request.url).origin;
     return NextResponse.json({ error: "A valid PostMax access token is required." }, { status: 401, headers: { "WWW-Authenticate": `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource"`, "Cache-Control": "no-store" } });
   }
-  if (!(await enforceRateLimit(auth.uid, auth.appId))) {
+  if (auth.keyHash) { try { await getAdminDb().collection("developerApiKeys").doc(auth.keyHash).update({ lastUsedAt: new Date() }); } catch {} }\n  if (!(await enforceRateLimit(auth.uid, auth.appId))) {
     return NextResponse.json({ error: "PostMax developer API rate limit exceeded. Try again in one minute." }, { status: 429, headers: { "Retry-After": "60", "Cache-Control": "no-store" } });
   }
   let body: { id?: unknown; method?: string; params?: Record<string, unknown> };
@@ -118,7 +118,7 @@ export async function POST(request: Request) {
         const data = doc.data();
         return { id: doc.id, name: data.name || data.originalFilename || "Untitled media", type: data.resourceType || data.type || "unknown", format: data.format || null, bytes: data.bytes || null, url: data.secureUrl || data.url || null };
       });
-      return rpc(id, { content: [{ type: "text", text: JSON.stringify(items) }], structuredContent: { items }, isError: false });
+      await getAdminDb().collection("developerApiUsage").add({ uid: auth.uid, appId: auth.appId, endpoint: "/api/mcp", method: "tools/call:postmax_list_media", outcome: "success", durationMs: Date.now() - startedAt, createdAt: new Date() });\n      return rpc(id, { content: [{ type: "text", text: JSON.stringify(items) }], structuredContent: { items }, isError: false });
     }
     return fail(id, -32602, "Unknown tool.");
   }

@@ -11,11 +11,10 @@ function reviewsCollection() {
 export async function GET() {
   if (!isFirebaseAdminConfigured()) return Response.json({ reviews: [], average: 0, count: 0, configured: false });
   try {
-    const snapshot = await reviewsCollection().where("published", "==", true).orderBy("createdAt", "desc").limit(60).get();
-    const reviews = snapshot.docs.map(doc => {
+    const snapshot = await reviewsCollection().orderBy("createdAt", "desc").limit(100).get();
+    const reviews = snapshot.docs.filter(doc => doc.data().published === true).slice(0, 60).map(doc => {
       const data = doc.data();
       return {
-        id: doc.id,
         displayName: data.displayName || "PostMax customer",
         rating: Number(data.rating) || 5,
         message: data.message || "",
@@ -23,7 +22,19 @@ export async function GET() {
       };
     });
     const average = reviews.length ? Math.round((reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length) * 10) / 10 : 0;
-    return Response.json({ reviews, average, count: reviews.length }, { headers: { "Cache-Control": "no-store" } });
+    let ownReview = null;
+    const authorization = request.headers.get("authorization");
+    if (authorization?.startsWith("Bearer ")) {
+      try {
+        const user = await verifyRequestUser(request);
+        const own = await reviewsCollection().doc(user.uid).get();
+        if (own.exists && own.data()?.published === true) {
+          const data = own.data()!;
+          ownReview = { rating: Number(data.rating) || 5, message: data.message || "" };
+        }
+      } catch { /* Public reviews remain readable when an optional session is invalid. */ }
+    }
+    return Response.json({ reviews, average, count: reviews.length, ownReview }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return Response.json({ error: "Reviews are temporarily unavailable." }, { status: 500 });
   }

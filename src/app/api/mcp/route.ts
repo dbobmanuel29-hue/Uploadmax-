@@ -91,6 +91,7 @@ export async function POST(request: Request) {
   const startedAt = Date.now();
 
   if (method === "initialize") {
+    await recordUsage(auth.uid, auth.appId, method, "success", Date.now() - startedAt);
     return rpc(id, {
       protocolVersion: "2025-03-26",
       capabilities: { tools: {} },
@@ -100,10 +101,11 @@ export async function POST(request: Request) {
   }
   if (method === "notifications/initialized") return new NextResponse(null, { status: 202 });
   if (method === "ping") {
-    await getAdminDb().collection("developerApiUsage").add({ uid: auth.uid, appId: auth.appId, endpoint: "/api/mcp", method, outcome: "success", durationMs: Date.now() - startedAt, createdAt: new Date() });
+    await recordUsage(auth.uid, auth.appId, method, "success", Date.now() - startedAt);
     return rpc(id, {});
   }
   if (method === "tools/list") {
+    await recordUsage(auth.uid, auth.appId, method, "success", Date.now() - startedAt);
     return rpc(id, { tools: [
       { name: "postmax_list_media", description: "List the authenticated user's recent media library items.", inputSchema: { type: "object", properties: { limit: { type: "integer", minimum: 1, maximum: 50, description: "Maximum number of items (default 20)." } } } },
       { name: "postmax_workspace_summary", description: "Get a small summary of the authenticated PostMax workspace.", inputSchema: { type: "object", properties: {} } },
@@ -117,7 +119,8 @@ export async function POST(request: Request) {
     if (name === "postmax_workspace_summary") {
       if (!auth.scopes.includes("workspace:read")) { await recordUsage(auth.uid, auth.appId, name, "failed", Date.now() - startedAt); return fail(id, -32003, "This API key does not have workspace:read permission."); }
       const media = await db.collection("users").doc(auth.uid).collection("media").count().get();
-      const result = { mediaItems: media.data().count, workspace: "PostMax" };\n      await recordUsage(auth.uid, auth.appId, name, "success", Date.now() - startedAt);
+      const result = { mediaItems: media.data().count, workspace: "PostMax" };
+      await recordUsage(auth.uid, auth.appId, name, "success", Date.now() - startedAt);
       return rpc(id, { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result, isError: false });
     }
     if (name === "postmax_list_media") {
@@ -129,14 +132,12 @@ export async function POST(request: Request) {
         const data = doc.data();
         return { id: doc.id, name: data.name || data.originalFilename || "Untitled media", type: data.resourceType || data.type || "unknown", format: data.format || null, bytes: data.bytes || null, url: data.secureUrl || data.url || null };
       });
-      await getAdminDb().collection("developerApiUsage").add({ uid: auth.uid, appId: auth.appId, endpoint: "/api/mcp", method: "tools/call:postmax_list_media", outcome: "success", durationMs: Date.now() - startedAt, createdAt: new Date() });
-      await recordUsage(auth.uid, auth.appId, name, "success", Date.now() - startedAt);\n      return rpc(id, { content: [{ type: "text", text: JSON.stringify(items) }], structuredContent: { items }, isError: false });
+      await recordUsage(auth.uid, auth.appId, name, "success", Date.now() - startedAt);
+      return rpc(id, { content: [{ type: "text", text: JSON.stringify(items) }], structuredContent: { items }, isError: false });
     }
-    await recordUsage(auth.uid, auth.appId, name || "unknown_tool", "failed", Date.now() - startedAt);\n    return fail(id, -32602, "Unknown tool.");
+    await recordUsage(auth.uid, auth.appId, name || "unknown_tool", "failed", Date.now() - startedAt);
+    return fail(id, -32602, "Unknown tool.");
   }
-  await getAdminDb().collection("developerApiUsage").add({
-    uid: auth.uid, appId: auth.appId, endpoint: "/api/mcp", method,
-    outcome: "error", durationMs: Date.now() - startedAt, createdAt: new Date(),
-  });
-  await recordUsage(auth.uid, auth.appId, method || "unknown_method", "failed", Date.now() - startedAt);\n  return fail(id, -32601, "Method not found.");
+  await recordUsage(auth.uid, auth.appId, method || "unknown_method", "failed", Date.now() - startedAt);
+  return fail(id, -32601, "Method not found.");
 }

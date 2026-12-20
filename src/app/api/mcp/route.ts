@@ -1,0 +1,84 @@
+import { createHash } from "node:crypto";
+import { NextResponse } from "next/server";
+import { getAdminDb } from "@/lib/firebase/admin";
+
+export const runtime = "nodejs";
+
+function rpc(id: unknown, result: unknown) {
+  return NextResponse.json({ jsonrpc: "2.0", id: id ?? null, result });
+}
+function fail(id: unknown, code: number, message: string) {
+  return NextResponse.json({ jsonrpc: "2.0", id: id ?? null, error: { code, message } }, { status: 200 });
+}
+async function authenticate(request: Request) {
+  const header = request.headers.get("authorization") || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  if (!token.startsWith("pm_live_")) return null;
+  const hash = createHash("sha256").update(token).digest("hex");
+  const db = getAdminDb();
+  const key = await db.collection("developerApiKeys").doc(hash).get();
+  const data = key.data();
+  if (!key.exists || !data?.active) return null;
+  return { uid: String(data.uid), scopes: (data.scopes || []) as string[] };
+}
+
+export async function GET() {
+  return NextResponse.json({
+    name: "postmax-mcp",
+    version: "1.0.0",
+    transport: "Streamable HTTP (JSON-RPC POST)",
+    authentication: "Bearer PostMax API key",
+    note: "Use a PostMax API key with workspace:read and media:read scopes.",
+  });
+}
+
+export async function POST(request: Request) {
+  const auth = await authenticate(request);
+  if (!auth) return fail(null, -32001, "A valid PostMax API key is required.");
+  let body: { id?: unknown; method?: string; params?: Record<string, unknown> };
+  try { body = await request.json(); } catch { return fail(null, -32700, "Invalid JSON."); }
+  const id = body.id;
+  const method = body.method || "";
+
+  if (method === "initialize") {
+    return rpc(id, {
+      protocolVersion: "2025-03-26",
+      capabilities: { tools: {} },
+      serverInfo: { name: "PostMax", version: "1.0.0" },
+      instructions: "PostMax read-only tools. Only return data belonging to the authenticated account.",
+    });
+  }
+  if (method === "notifications/initialized") return new NextResponse(null, { status: 202 });
+  if (method === "ping") return rpc(id, {});
+  if (method === "tools/list") {
+    return rpc(id, { tools: [
+      { name: "postmax_list_media", description: "List the authenticated user's recent media library items.", inputSchema: { type: "object", properties: { limit: { type: "integer", minimum: 1, maximum: 50, description: "Maximum number of items (default 20)." } } } },
+      { name: "postmax_workspace_summary", description: "Get a small summary of the authenticated PostMax workspace.", inputSchema: { type: "object", properties: {} } },
+    ] });
+  }
+  if (method === "tools/call") {
+    const params = body.params || {};
+    const name = String(params.name || "");
+    const args = (params.arguments || {}) as Record<string, unknown>;
+    const db = getAdminDb();
+    if (name === "postmax_workspace_summary") {
+      if (!auth.scopes.includes("workspace:read")) return fail(id, -32003, "This API key does not have workspace:read permission.");
+      const media = await db.collection("users").doc(auth.uid).collection("media").count().get();
+      const result = { mediaItems: media.data().count, workspace: "PostMax" };
+      return rpc(id, { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result, isError: false });
+    }
+    if (name === "postmax_list_media") {
+      if (!auth.scopes.includes("media:read")) return fail(id, -32003, "This API key does not have media:read permission.");
+      const requested = Number(args.limit || 20);
+      const limit = Number.isFinite(requested) ? Math.min(50, Math.max(1, Math.floor(requested))) : 20;
+      const media = await db.collection("users").doc(auth.uid).collection("media").orderBy("createdAt", "desc").limit(limit).get();
+      const items = media.docs.map(doc => {
+        const data = doc.data();
+        return { id: doc.id, name: data.name || data.originalFilename || "Untitled media", type: data.resourceType || data.type || "unknown", format: data.format || null, bytes: data.bytes || null, url: data.secureUrl || data.url || null };
+      });
+      return rpc(id, { content: [{ type: "text", text: JSON.stringify(items) }], structuredContent: { items }, isError: false });
+    }
+    return fail(id, -32602, "Unknown tool.");
+  }
+  return fail(id, -32601, "Method not found.");
+}

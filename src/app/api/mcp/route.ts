@@ -39,7 +39,7 @@ export async function GET() {
     version: "1.0.0",
     transport: "Streamable HTTP (JSON-RPC POST)",
     authentication: "Bearer PostMax API key",
-    note: "Use a PostMax API key with workspace:read and media:read scopes.",
+    note: "Use a PostMax API key or OAuth access token with workspace:read and media:read scopes.",
   });
 }
 

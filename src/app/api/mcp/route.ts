@@ -45,7 +45,10 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const auth = await authenticate(request);
-  if (!auth) return NextResponse.json({ error: "A valid PostMax access token is required." }, { status: 401, headers: { "WWW-Authenticate": 'Bearer resource_metadata="https://uploadmax.vercel.app/.well-known/oauth-protected-resource"', "Cache-Control": "no-store" } });
+  if (!auth) {
+    const origin = new URL(request.url).origin;
+    return NextResponse.json({ error: "A valid PostMax access token is required." }, { status: 401, headers: { "WWW-Authenticate": `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource"`, "Cache-Control": "no-store" } });
+  }
   let body: { id?: unknown; method?: string; params?: Record<string, unknown> };
   try { body = await request.json(); } catch { return fail(null, -32700, "Invalid JSON."); }
   const id = body.id;

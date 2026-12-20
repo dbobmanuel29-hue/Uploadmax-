@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowRight, ShieldCheck, UsersRound } from "lucide-react";
+import { ArrowRight, Copy, ShieldCheck, UsersRound } from "lucide-react";
 import { onAuthStateChanged, updateProfile, type User } from "firebase/auth";
 import { Avatar, EmptyState, PageHeading, SectionHeading } from "@/components/ui";
 import { useToast } from "@/components/providers";
@@ -11,7 +11,7 @@ import { getFirebaseAuth } from "@/lib/firebase/client";
 type WorkspaceRole = "owner" | "admin" | "manager" | "editor" | "viewer";
 type WorkspaceItem = { id: string; name: string; role: WorkspaceRole; status: string };
 type TeamMember = { uid: string; displayName: string; email: string; photoURL: string | null; role: WorkspaceRole; status: string; joinedAt: string | null };
-type TeamInvite = { tokenHash: string; email: string; role: WorkspaceRole; expiresAt: string | null; createdAt: string | null };
+type TeamInvite = { tokenHash: string; email: string; role: WorkspaceRole; inviteUrl: string | null; expiresAt: string | null; createdAt: string | null };
 
 export function TeamPage() {
   const { toast } = useToast();
@@ -165,10 +165,18 @@ export function TeamPage() {
     } finally { setBusy(false); }
   }
 
+  async function copyInvitationUrl(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      toast("Link copied", "Share it with the invited person.", "success");
+    } catch {
+      setError("Could not copy automatically. Open the invitation link field and copy it manually.");
+    }
+  }
+
   async function copyInvite() {
     if (!inviteUrl) return;
-    try { await navigator.clipboard.writeText(inviteUrl); toast("Link copied", "Share it with the invited person.", "success"); }
-    catch { setError("Could not copy automatically. Select and copy the invitation link."); }
+    await copyInvitationUrl(inviteUrl);
   }
 
   return <div>
@@ -209,7 +217,7 @@ export function TeamPage() {
         </section>}
         {canManage && <section className="panel p-5 sm:p-6">
           <h2 className="text-[13px] font-extrabold">Pending invitations <span className="text-muted">({invitations.length})</span></h2>
-          {invitations.length ? <div className="mt-3 divide-y divide-[var(--line)]">{invitations.map(item => <div key={item.tokenHash} className="flex flex-wrap items-center gap-3 py-3"><div className="min-w-[140px] flex-1"><b className="block text-[11px]">{item.email}</b><span className="text-[10px] capitalize text-muted">{item.role} · expires {item.expiresAt ? new Date(item.expiresAt).toLocaleDateString() : "in 7 days"}</span></div><button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => revokeInvitation(item)}>Revoke</button></div>)}</div> : <p className="mt-3 text-[11px] text-muted">There are no pending invitations.</p>}
+          {invitations.length ? <div className="mt-3 divide-y divide-[var(--line)]">{invitations.map(item => <div key={item.tokenHash} className="flex flex-wrap items-center gap-3 py-3"><div className="min-w-[140px] flex-1"><b className="block text-[11px]">{item.email}</b><span className="text-[10px] capitalize text-muted">{item.role} · expires {item.expiresAt ? new Date(item.expiresAt).toLocaleDateString() : "in 7 days"}</span></div><div className="flex items-center gap-2"><button type="button" className="btn btn-outline btn-sm" disabled={busy || !item.inviteUrl} title={item.inviteUrl ? "Copy this invitation link again" : "This older invitation cannot be copied again; create a new invitation"} onClick={() => item.inviteUrl && copyInvitationUrl(item.inviteUrl)}><Copy size={13}/> Copy link</button><button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => revokeInvitation(item)}>Revoke</button></div></div>)}</div> : <p className="mt-3 text-[11px] text-muted">There are no pending invitations.</p>}
         </section>}
       </>}
     </div>

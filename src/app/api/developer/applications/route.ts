@@ -71,7 +71,7 @@ export async function POST(request: Request) {
       const ref = db.collection("users").doc(user.uid).collection("developerApps").doc(appId);
       const app = await ref.get();
       if (!app.exists || app.data()?.status !== "active") return jsonError("Application not found or inactive.", 404);
-      await ref.update({ redirectUris, updatedAt: FieldValue.serverTimestamp() });
+      await ref.update({ redirectUris, updatedAt: FieldValue.serverTimestamp() });\n      await db.collection("oauthClients").doc(appId).update({ redirectUris });
       return NextResponse.json({ success: true, redirectUris });\n    }\n\n    if (body.action === "create-key") {
       const appId = String(body.applicationId || "");
       const label = String(body.label || "Development key").trim().slice(0, 60);
@@ -117,7 +117,7 @@ export async function PATCH(request: Request) {
       const keys = await db.collection("developerApiKeys").where("uid", "==", user.uid).get();
       const batch = db.batch();
       keys.docs.filter(doc => doc.data().appId === appId).forEach(doc => batch.update(doc.ref, { active: false, revokedAt: FieldValue.serverTimestamp() }));
-      batch.update(ref, { status: "deleted", deletedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+      batch.update(ref, { status: "deleted", deletedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });\n      batch.set(db.collection("oauthClients").doc(appId), { status: "deleted" }, { merge: true });
       await batch.commit();
       return NextResponse.json({ success: true });
     }

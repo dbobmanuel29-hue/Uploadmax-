@@ -9,8 +9,8 @@ function privateAddress(ip: string) {
 }
 export async function dispatchDeveloperWebhook(uid: string, event: string, payload: Record<string, unknown>) {
   const db = getAdminDb();
-  const subscriptions = await db.collection("developerWebhooks").where("uid", "==", uid).where("active", "==", true).get();
-  const targets = subscriptions.docs.filter(doc => Array.isArray(doc.data().events) && doc.data().events.includes(event));
+  const subscriptions = await db.collection("developerWebhooks").where("uid", "==", uid).get();
+  const targets = subscriptions.docs.filter(doc => doc.data().active === true && Array.isArray(doc.data().events) && doc.data().events.includes(event));
   await Promise.all(targets.map(async doc => {
     const data = doc.data();
     const id = randomUUID();
@@ -20,6 +20,9 @@ export async function dispatchDeveloperWebhook(uid: string, event: string, paylo
     let outcome = "failed";
     let responseText = "";
     try {
+      const destination = new URL(String(data.url));
+      const addresses = isIP(destination.hostname) ? [{ address: destination.hostname }] : await lookup(destination.hostname, { all: true, verbatim: true });
+      if (!addresses.length || addresses.some(item => privateAddress(item.address))) throw new Error("Webhook destination no longer resolves to a public address.");
       const response = await fetch(String(data.url), { method: "POST", headers: { "Content-Type": "application/json", "X-PostMax-Event": event, "X-PostMax-Delivery": id, "X-PostMax-Signature": `sha256=${signature}` }, body, signal: AbortSignal.timeout(8000), redirect: "manual" });
       status = response.status;
       outcome = response.ok ? "delivered" : "failed";

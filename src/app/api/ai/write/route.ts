@@ -1,9 +1,13 @@
 import { NextRequest } from "next/server";
-import { verifyRequestUser } from "@/lib/firebase/admin";
+import { isFirebaseAdminConfigured, verifyRequestUser } from "@/lib/firebase/admin";
 
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
+  if (!isFirebaseAdminConfigured()) {
+    return Response.json({ error: "Firebase server authentication is not configured." }, { status: 503 });
+  }
+
   try {
     await verifyRequestUser(request);
     const body = await request.json();
@@ -53,7 +57,9 @@ Requirements:
     if (!output) return Response.json({ error: "The AI service returned an empty suggestion. Please try again." }, { status: 502 });
     return Response.json({ caption: output });
   } catch (error) {
-    if (error instanceof Error && error.name === "AbortError") return Response.json({ error: "The AI writing request timed out. Try again." }, { status: 504 });
+    if (error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError")) {
+      return Response.json({ error: "The AI writing request timed out. Try again." }, { status: 504 });
+    }
     const message = error instanceof Error ? error.message : "Unable to generate a caption.";
     return Response.json({ error: message }, { status: 401 });
   }

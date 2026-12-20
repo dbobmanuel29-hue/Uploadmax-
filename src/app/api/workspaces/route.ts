@@ -66,6 +66,31 @@ export async function GET(request: Request) {
       }];
     });
 
+    // Include the original pre-membership personal workspace alongside newer
+    // workspaces. Older accounts may not have a workspaceMemberships mirror
+    // for workspaces/{uid}, so it must be checked even when newer memberships exist.
+    const legacyId = user.uid;
+    if (!workspaces.some(item => item.id === legacyId)) {
+      const legacyRef = db.collection("workspaces").doc(legacyId);
+      const [legacyWorkspace, legacyMember] = await Promise.all([
+        legacyRef.get(),
+        legacyRef.collection("members").doc(user.uid).get(),
+      ]);
+      if (legacyWorkspace.exists && legacyMember.exists && legacyMember.data()?.status === "active") {
+        const legacyData = legacyWorkspace.data() || {};
+        const memberData = legacyMember.data() || {};
+        workspaces.unshift({
+          id: legacyWorkspace.id,
+          name: typeof legacyData.name === "string" ? legacyData.name : "My workspace",
+          role: typeof memberData.role === "string" ? memberData.role : "owner",
+          status: typeof memberData.status === "string" ? memberData.status : "active",
+          ownerId: typeof legacyData.ownerId === "string" ? legacyData.ownerId : user.uid,
+          createdAt: serializeTimestamp(legacyData.createdAt),
+          joinedAt: serializeTimestamp(memberData.joinedAt),
+        });
+      }
+    }
+
     return Response.json({ ok: true, workspaces }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to load workspaces.";

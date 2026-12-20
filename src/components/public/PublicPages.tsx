@@ -2,16 +2,15 @@
 
 import Link from "next/link";
 import { ArrowRight, BarChart3, BookOpen, CalendarDays, CheckCircle2, CloudUpload, HeartHandshake, MessageCircle, ShieldCheck, Sparkles, UsersRound } from "lucide-react";
-import { SiteFooter, SiteHeader } from "./SiteChrome";
+import { PublicAccountLink, SiteFooter, SiteHeader } from "./SiteChrome";
 import { PublicSupplement } from "./PublicSupplements";
 import { Reveal } from "@/components/motion";
 
-type Slug = "about" | "features" | "pricing" | "contact" | "help" | "faq" | "privacy" | "terms" | "cookies" | "status";
+type Slug = "about" | "features" | "pricing" | "help" | "faq" | "privacy" | "terms" | "cookies" | "status";
 const pageInfo: Record<Slug,{eyebrow:string;title:string;description:string}> = {
   about:{eyebrow:"OUR STORY",title:"Better social starts with a better space to create.",description:"PostMax is being built to make social media planning, content creation and collaboration feel more thoughtful and connected."},
   features:{eyebrow:"THE POSTMAX WORKSPACE",title:"The tools behind a more organized social presence.",description:"Explore the capabilities PostMax is bringing together for creators, businesses, agencies and social media managers."},
   pricing:{eyebrow:"PLANS & PRICING",title:"Clear pricing is coming soon.",description:"We are finalizing plan limits and payment setup before publishing prices. No subscription or payment is being offered on this page yet."},
-  contact:{eyebrow:"SAY HELLO",title:"Good conversations start here.",description:"Have a question, an idea or feedback about PostMax? We would be glad to hear from you."},
   help:{eyebrow:"HELP CENTRE",title:"A little help goes a long way.",description:"Find straightforward guidance about setting up your workspace and understanding PostMax."},
   faq:{eyebrow:"FREQUENTLY ASKED QUESTIONS",title:"Answers to the important questions.",description:"Learn what PostMax is being built to do and which capabilities depend on external platform integrations."},
   privacy:{eyebrow:"PRIVACY",title:"Your information deserves care.",description:"Our production privacy documentation is being prepared alongside the services that will process account data."},
@@ -70,12 +69,8 @@ function Pricing() {
     <div className="mx-auto max-w-[760px] text-center"><div className="eyebrow justify-center">BUILT AROUND REAL WORKFLOWS</div><h2 className="marketing-title sm">Plans designed for the way you work.</h2><p className="marketing-muted mt-4 text-[13px] leading-[1.9]">We are preparing the plan structure and checking the real costs and limits behind each feature. The descriptions below show the kinds of needs we are designing for; they are not live offers, final plan names or confirmed entitlements. Prices will be added after the details are finalized.</p></div>
     <div className="grid gap-4 lg:grid-cols-3">{plans.map(plan=><article key={plan.name} className="panel flex flex-col p-7"><span className="text-[10px] font-bold uppercase tracking-[.13em] text-brand">{plan.tag}</span><h3 className="mt-3 font-display text-[25px] font-extrabold">{plan.name}</h3><p className="mt-3 min-h-[48px] text-[12px] leading-relaxed text-muted">{plan.text}</p><div className="my-6 h-px bg-[var(--border)]"/><p className="text-[11px] font-bold">Potential plan features</p><ul className="mt-4 flex-1 space-y-3">{plan.items.map(item=><li key={item} className="flex gap-2 text-[12px] text-muted"><CheckCircle2 size={15} className="shrink-0 text-brand"/>{item}</li>)}</ul><p className="mt-7 rounded-lg bg-[var(--surface-alt)] p-3 text-[11px] leading-relaxed text-muted">Plan details and availability are still being finalized.</p></article>)}</div>
     <div className="grid gap-5 md:grid-cols-2"><div className="panel p-7"><h3 className="text-[16px] font-extrabold">What will determine the price?</h3><p className="mt-3 text-[12px] leading-[1.9] text-muted">Plan limits, media usage, team seats, platform connection costs and the services needed to keep PostMax reliable will all be considered before prices are published.</p></div><div className="panel p-7"><h3 className="text-[16px] font-extrabold">No surprise checkout</h3><p className="mt-3 text-[12px] leading-[1.9] text-muted">There are no paid plans or subscriptions being sold on this page right now. We will show the price, billing period, limits and cancellation terms clearly before asking anyone to pay.</p></div></div>
-    <div className="rounded-[16px] bg-[#153f39] p-8 text-center text-white sm:p-11"><h3 className="font-display text-[23px] font-extrabold">Want to explore PostMax while pricing is prepared?</h3><p className="mx-auto mt-3 max-w-[520px] text-[12px] leading-relaxed text-[#d0e0d4]">Create an account to explore the workspace. Creating an account does not mean you are purchasing a subscription.</p><Link href="/auth/sign-up" className="btn mt-6 bg-[#e8f0e5] !text-[#173e33]">Create an account <ArrowRight size={14}/></Link></div>
+    <div className="rounded-[16px] bg-[#153f39] p-8 text-center text-white sm:p-11"><h3 className="font-display text-[23px] font-extrabold">Want to explore PostMax while pricing is prepared?</h3><p className="mx-auto mt-3 max-w-[520px] text-[12px] leading-relaxed text-[#d0e0d4]">Create an account to explore the workspace. Creating an account does not mean you are purchasing a subscription.</p><PublicAccountLink className="btn mt-6 bg-[#e8f0e5] !text-[#173e33]">Create an account <ArrowRight size={14}/></PublicAccountLink></div>
   </section>;
-}
-
-function Contact() {
-  return <section className="site-container grid gap-8 pb-24 md:grid-cols-2"><div><h2 className="font-display text-[28px] font-extrabold tracking-[-.05em]">Let's talk about what you're building.</h2><p className="mt-4 max-w-[430px] text-[13px] leading-relaxed text-muted">For questions about PostMax, product feedback or partnership enquiries, use the contact channel provided by the project owner.</p></div><div className="panel p-7"><MessageCircle size={24} className="text-brand"/><h3 className="mt-4 text-[17px] font-extrabold">Product questions</h3><p className="mt-2 text-[12px] leading-relaxed text-muted">Account, product and integration information is available in the help centre and frequently asked questions.</p><Link href="/help" className="btn btn-outline mt-5">Visit help centre <ArrowRight size={14}/></Link></div></section>;
 }
 
 function Help() {
@@ -141,5 +136,5 @@ function Status() {
 }
 
 export default function PublicPage({slug}:{slug:Slug}) {
-  return <div className="marketing"><SiteHeader active={`/${slug}`}/><main><PageHero slug={slug}/>{slug==="about"&&<About/>}{slug==="features"&&<Features/>}{slug==="pricing"&&<Pricing/>}{slug==="contact"&&<Contact/>}{slug==="help"&&<Help/>}{slug==="faq"&&<FAQ/>}{(slug==="privacy"||slug==="terms"||slug==="cookies")&&<Legal slug={slug} />}{slug==="status"&&<Status/>}<PublicSupplement slug={slug}/></main><SiteFooter/></div>;
+  return <div className="marketing"><SiteHeader active={`/${slug}`}/><main><PageHero slug={slug}/>{slug==="about"&&<About/>}{slug==="features"&&<Features/>}{slug==="pricing"&&<Pricing/>}{slug==="help"&&<Help/>}{slug==="faq"&&<FAQ/>}{(slug==="privacy"||slug==="terms"||slug==="cookies")&&<Legal slug={slug} />}{slug==="status"&&<Status/>}<PublicSupplement slug={slug}/></main><SiteFooter/></div>;
 }

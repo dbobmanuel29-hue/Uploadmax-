@@ -42,10 +42,10 @@ async function authenticate(request: Request) {
   return null;
 }
 
-async function recordUsage(uid: string, appId: string, method: string, outcome: string, durationMs: number) {
+async function recordUsage(uid: string, appId: string, method: string, outcome: string, durationMs: number, detail?: string) {
   try {
     await getAdminDb().collection("developerApiUsage").add({
-      uid, appId, endpoint: "/api/mcp", method, outcome, durationMs, createdAt: new Date(),
+      uid, appId, endpoint: "/api/mcp", method, outcome, durationMs, ...(detail ? { detail } : {}), createdAt: new Date(),
     });
   } catch { /* Analytics must not interrupt a valid API response. */ }
 }
@@ -117,14 +117,14 @@ export async function POST(request: Request) {
     const args = (params.arguments || {}) as Record<string, unknown>;
     const db = getAdminDb();
     if (name === "postmax_workspace_summary") {
-      if (!auth.scopes.includes("workspace:read")) { await recordUsage(auth.uid, auth.appId, name, "failed", Date.now() - startedAt); return fail(id, -32003, "This API key does not have workspace:read permission."); }
+      if (!auth.scopes.includes("workspace:read")) { await recordUsage(auth.uid, auth.appId, name, "failed", Date.now() - startedAt, "Missing workspace:read permission"); return fail(id, -32003, "This API key does not have workspace:read permission."); }
       const media = await db.collection("users").doc(auth.uid).collection("media").count().get();
       const result = { mediaItems: media.data().count, workspace: "PostMax" };
       await recordUsage(auth.uid, auth.appId, name, "success", Date.now() - startedAt);
       return rpc(id, { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result, isError: false });
     }
     if (name === "postmax_list_media") {
-      if (!auth.scopes.includes("media:read")) { await recordUsage(auth.uid, auth.appId, name, "failed", Date.now() - startedAt); return fail(id, -32003, "This API key does not have media:read permission."); }
+      if (!auth.scopes.includes("media:read")) { await recordUsage(auth.uid, auth.appId, name, "failed", Date.now() - startedAt, "Missing media:read permission"); return fail(id, -32003, "This API key does not have media:read permission."); }
       const requested = Number(args.limit || 20);
       const limit = Number.isFinite(requested) ? Math.min(50, Math.max(1, Math.floor(requested))) : 20;
       const media = await db.collection("users").doc(auth.uid).collection("media").orderBy("createdAt", "desc").limit(limit).get();
@@ -135,9 +135,9 @@ export async function POST(request: Request) {
       await recordUsage(auth.uid, auth.appId, name, "success", Date.now() - startedAt);
       return rpc(id, { content: [{ type: "text", text: JSON.stringify(items) }], structuredContent: { items }, isError: false });
     }
-    await recordUsage(auth.uid, auth.appId, name || "unknown_tool", "failed", Date.now() - startedAt);
+    await recordUsage(auth.uid, auth.appId, name || "unknown_tool", "failed", Date.now() - startedAt, "Unknown MCP tool");
     return fail(id, -32602, "Unknown tool.");
   }
-  await recordUsage(auth.uid, auth.appId, method || "unknown_method", "failed", Date.now() - startedAt);
+  await recordUsage(auth.uid, auth.appId, method || "unknown_method", "failed", Date.now() - startedAt, "Unknown JSON-RPC method");
   return fail(id, -32601, "Method not found.");
 }

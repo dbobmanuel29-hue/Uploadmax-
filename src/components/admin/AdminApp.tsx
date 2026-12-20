@@ -4,7 +4,8 @@ import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { Brand } from "@/components/ui";
 
-export default function AdminApp({ section }: { section: string }) {\n  void section;
+export default function AdminApp({ section }: { section: string }) {
+  void section;
   return <main className="grid min-h-screen place-items-center bg-canvas px-5 py-12">
     <section className="panel w-full max-w-[520px] p-7 sm:p-9">
       <Brand/>

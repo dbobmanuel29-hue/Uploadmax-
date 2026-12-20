@@ -132,8 +132,6 @@ export async function PATCH(request: Request) {
       const batch = db.batch();
       batch.update(ref, { status, updatedAt: FieldValue.serverTimestamp() });
       batch.set(db.collection("oauthClients").doc(appId), { status, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-      const keys = await db.collection("developerApiKeys").where("uid", "==", user.uid).get();
-      keys.docs.filter(doc => doc.data().appId === appId).forEach(doc => batch.update(doc.ref, { active: status === "active", pausedByApplication: status !== "active", updatedAt: FieldValue.serverTimestamp() }));
       await batch.commit();
       await db.collection("developerAuditLogs").add({ uid: user.uid, action: status === "active" ? "application.activated" : "application.paused", targetId: appId, createdAt: FieldValue.serverTimestamp() });
       return NextResponse.json({ success: true, status });

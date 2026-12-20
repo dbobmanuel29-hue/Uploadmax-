@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { getFirebaseAuth, isFirebaseClientConfigured } from "@/lib/firebase/client";
@@ -19,6 +19,7 @@ export function CommunityReviewsSection() {
   const [average, setAverage] = useState(0);
   const [count, setCount] = useState(0);
   const [user, setUser] = useState<User | null>(null);
+  const [ownReview, setOwnReview] = useState<{ rating: number; message: string } | null>(null);
   const [rating, setRating] = useState(5);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
@@ -26,14 +27,16 @@ export function CommunityReviewsSection() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
-  const loadReviews = useCallback(async () => {
+  const loadReviews = useCallback(async (activeUser: User | null = null) => {
     try {
-      const response = await fetch("/api/reviews", { cache: "no-store" });
+      const token = activeUser ? await activeUser.getIdToken() : "";
+      const response = await fetch("/api/reviews", { cache: "no-store", headers: token ? { Authorization: `Bearer ${token}` } : {} });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not load reviews.");
       setReviews(data.reviews || []);
       setAverage(data.average || 0);
       setCount(data.count || 0);
+      setOwnReview(data.ownReview || null);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not load reviews.");
     } finally {
@@ -42,16 +45,18 @@ export function CommunityReviewsSection() {
   }, []);
 
   useEffect(() => {
-    void loadReviews();
+    void loadReviews(null);
     if (!isFirebaseClientConfigured()) return;
     try {
-      return onAuthStateChanged(getFirebaseAuth(), setUser);
+      return onAuthStateChanged(getFirebaseAuth(), activeUser => {
+        setUser(activeUser);
+        void loadReviews(activeUser);
+      });
     } catch {
       setUser(null);
     }
   }, [loadReviews]);
 
-  const ownReview = useMemo(() => reviews.find(review => review.id === user?.uid), [reviews, user]);
   useEffect(() => {
     if (ownReview) {
       setRating(ownReview.rating);
@@ -78,7 +83,7 @@ export function CommunityReviewsSection() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Your review could not be saved.");
       setNotice(data.message || "Your review has been saved.");
-      await loadReviews();
+      await loadReviews(user);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Your review could not be saved.");
     } finally {
@@ -108,7 +113,7 @@ export function CommunityReviewsSection() {
         </div>
         <div className="space-y-3">
           <div className="flex items-center justify-between"><h3 className="text-[15px] font-extrabold">What customers are saying</h3><span className="text-[11px] text-muted">Latest reviews</span></div>
-          {loading ? <div className="rounded-xl border border-border bg-surface p-8 text-center text-[12px] text-muted"><LoaderCircle size={18} className="mx-auto mb-2 animate-spin"/>Loading customer reviews...</div> : reviews.length ? reviews.map(review=><article key={review.id} className="rounded-[13px] border border-border bg-surface p-5 shadow-[var(--shadow)]"><div className="flex items-start justify-between gap-3"><div><h4 className="text-[13px] font-extrabold">{review.displayName}</h4><p className="mt-1 text-[10px] text-muted">{review.createdAt ? new Date(review.createdAt).toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"}) : "PostMax customer"}</p></div><Stars rating={review.rating}/></div><p className="mt-3 whitespace-pre-wrap text-[12px] leading-[1.8] text-muted">{review.message}</p></article>) : <div className="rounded-xl border border-dashed border-border bg-surface p-8 text-center"><MessageSquareQuote size={24} className="mx-auto text-muted"/><h4 className="mt-3 text-[13px] font-extrabold">Be the first to leave a review</h4><p className="mt-2 text-[11px] text-muted">Once customers share their experiences, their published reviews will appear here.</p></div>}
+          {loading ? <div className="rounded-xl border border-border bg-surface p-8 text-center text-[12px] text-muted"><LoaderCircle size={18} className="mx-auto mb-2 animate-spin"/>Loading customer reviews...</div> : reviews.length ? reviews.map((review,index)=><article key={`${review.displayName}-${index}`} className="rounded-[13px] border border-border bg-surface p-5 shadow-[var(--shadow)]"><div className="flex items-start justify-between gap-3"><div><h4 className="text-[13px] font-extrabold">{review.displayName}</h4><p className="mt-1 text-[10px] text-muted">{review.createdAt ? new Date(review.createdAt).toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"}) : "PostMax customer"}</p></div><Stars rating={review.rating}/></div><p className="mt-3 whitespace-pre-wrap text-[12px] leading-[1.8] text-muted">{review.message}</p></article>) : <div className="rounded-xl border border-dashed border-border bg-surface p-8 text-center"><MessageSquareQuote size={24} className="mx-auto text-muted"/><h4 className="mt-3 text-[13px] font-extrabold">Be the first to leave a review</h4><p className="mt-2 text-[11px] text-muted">Once customers share their experiences, their published reviews will appear here.</p></div>}
           {!loading && count > reviews.length && <p className="text-center text-[11px] text-muted">Showing the latest {reviews.length} reviews.</p>}
         </div>
       </div>

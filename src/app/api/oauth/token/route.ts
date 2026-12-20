@@ -51,19 +51,18 @@ export async function POST(request: Request) {
     if (!code.startsWith("pm_code_") || verifier.length < 43 || verifier.length > 128 || !/^[A-Za-z0-9._~-]+$/.test(verifier)) return errorResponse("Invalid authorization code or PKCE verifier.");
     const codeRef = db.collection("oauthAuthorizationCodes").doc(hash(code));
     const accessTokens = issueTokens();
-    let identity: { uid: string; scopes: string[] } | null = null;
+    let identity: { uid: string; scopes: string[] };
     try {
-      await db.runTransaction(async transaction => {
+      identity = await db.runTransaction(async transaction => {
         const snapshot = await transaction.get(codeRef);
         const data = snapshot.data();
         if (!snapshot.exists || !data || data.used || data.clientId !== clientId || data.redirectUri !== redirectUri || data.expiresAt.toMillis() <= Date.now()) throw new Error("invalid_grant");
         const challenge = createHash("sha256").update(verifier).digest("base64url");
         if (challenge !== data.codeChallenge) throw new Error("invalid_grant");
-        identity = { uid: data.uid, scopes: data.scopes || [] };
         transaction.update(codeRef, { used: true, usedAt: FieldValue.serverTimestamp() });
+        return { uid: data.uid as string, scopes: (data.scopes || []) as string[] };
       });
     } catch { return errorResponse("Authorization code is invalid, expired or already used."); }
-    if (!identity) return errorResponse("Authorization code could not be verified.");
     return NextResponse.json(await storeTokens(db, identity.uid, clientId, identity.scopes, accessTokens), { headers: { "Cache-Control": "no-store", Pragma: "no-cache" } });
   }
 
@@ -72,20 +71,19 @@ export async function POST(request: Request) {
     if (!refresh.startsWith("pm_rt_")) return errorResponse("Invalid refresh token.");
     const refreshRef = db.collection("oauthRefreshTokens").doc(hash(refresh));
     const replacement = issueTokens();
-    let identity: { uid: string; scopes: string[]; familyId: string } | null = null;
+    let identity: { uid: string; scopes: string[]; familyId: string };
     try {
-      await db.runTransaction(async transaction => {
+      identity = await db.runTransaction(async transaction => {
         const snapshot = await transaction.get(refreshRef);
         const data = snapshot.data();
         if (!snapshot.exists || !data || !data.active || data.clientId !== clientId || data.expiresAt.toMillis() <= Date.now()) throw new Error("invalid_grant");
         const familyRef = db.collection("oauthTokenFamilies").doc(data.familyId);
         const family = await transaction.get(familyRef);
         if (!family.exists || family.data()?.active !== true) throw new Error("invalid_grant");
-        identity = { uid: data.uid, scopes: data.scopes || [], familyId: data.familyId };
         transaction.update(refreshRef, { active: false, rotatedAt: FieldValue.serverTimestamp() });
+        return { uid: data.uid as string, scopes: (data.scopes || []) as string[], familyId: data.familyId as string };
       });
     } catch { return errorResponse("Refresh token is invalid, expired, revoked or already used."); }
-    if (!identity) return errorResponse("Refresh token could not be verified.");
     const result = await storeTokens(db, identity.uid, clientId, identity.scopes, replacement, identity.familyId);
     return NextResponse.json(result, { headers: { "Cache-Control": "no-store", Pragma: "no-cache" } });
   }

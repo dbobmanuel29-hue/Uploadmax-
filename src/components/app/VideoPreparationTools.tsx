@@ -68,7 +68,7 @@ export default function VideoPreparationTools() {
       if (mode === "quality") {
         output = await api.patchVideo(file, {
           postingDevice: method,
-          assetsBaseURL: "https://compressbase.com",
+          assetsBaseURL: `${window.location.origin}/compressbase-assets`,
           onStatus: setStatus,
         });
       } else {

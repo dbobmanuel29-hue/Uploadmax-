@@ -3,7 +3,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, BarChart3, BookOpen, CalendarDays, CloudUpload, ShieldCheck, Sparkles, UsersRound } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, CalendarDays, CloudUpload, ShieldCheck, Sparkles, UsersRound } from "lucide-react";
 import { PublicAccountLink } from "./SiteChrome";
 
 const cardClass = "h-full rounded-[14px] border border-border bg-surface p-6 shadow-[var(--shadow)] transition-transform duration-300 hover:-translate-y-1";

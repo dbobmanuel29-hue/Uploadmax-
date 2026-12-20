@@ -23,5 +23,5 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#153f37" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
-  return <html lang="en" suppressHydrationWarning><body><Providers>{children}</Providers></body></html>;
+  return <html lang="en" suppressHydrationWarning><body><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([{ "@context": "https://schema.org", "@type": "Organization", name: "PostMax", url: "https://uploadmax.vercel.app", email: "dbobmanuel29@gmail.com", description: "A workspace for planning content, organizing media and managing social workflows." }, { "@context": "https://schema.org", "@type": "WebSite", name: "PostMax", url: "https://uploadmax.vercel.app", description: "Plan content, organize original media and manage your social workflow from one thoughtful workspace." }]) }} /><Providers>{children}</Providers></body></html>;
 }

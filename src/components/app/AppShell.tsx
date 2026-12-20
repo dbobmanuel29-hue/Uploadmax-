@@ -57,43 +57,59 @@ export default function AppShell({ section }: { section: string }) {
   const pathname = usePathname(); const router = useRouter(); const { notifications, markRead, markAllRead } = useNotificationCenter();
   const [collapsed, setCollapsed] = useState(false); const [moreOpen, setMoreOpen] = useState(false); const [mobileOpen, setMobileOpen] = useState(false); const [workspaceOpen, setWorkspaceOpen] = useState(false); const [workspace, setWorkspace] = useState("My workspace"); const [workspaceItems, setWorkspaceItems] = useState<{ id: string; name: string; role: string; status: string }[]>([]); const [currentWorkspaceId, setCurrentWorkspaceId] = useState(""); const [switchingWorkspace, setSwitchingWorkspace] = useState(false); const [accountName, setAccountName] = useState("My account"); const [accountEmail, setAccountEmail] = useState(""); const [accountPhoto, setAccountPhoto] = useState<string | undefined>(undefined); const [accountReady, setAccountReady] = useState(false); const [bellOpen, setBellOpen] = useState(false); const [profileOpen, setProfileOpen] = useState(false); const [commandOpen, setCommandOpen] = useState(false); const [search, setSearch] = useState(""); const searchRef = useRef<HTMLInputElement>(null);
   useEffect(() => { const saved = localStorage.getItem("postmax-sidebar"); if (saved === "collapsed") setCollapsed(true); }, []);
+  const authLoadRef = useRef(0);
   useEffect(() => {
     return onAuthStateChanged(getFirebaseAuth(), async user => {
-      if (!user) { router.replace("/auth/sign-in"); return; }
-      // Render the authenticated workspace immediately. A slow or unavailable
-      // profile API must never be mistaken for a signed-out Firebase session.
+      const loadId = ++authLoadRef.current;
+      if (!user) {
+        setAccountReady(false);
+        router.replace("/auth/sign-in");
+        return;
+      }
+      // Keep the shell on its loading state until the persisted workspace has
+      // been resolved. This prevents the default label and profile workspace
+      // from flashing before the active workspace is known.
+      setAccountReady(false);
       setAccountName(user.displayName || "My account");
       setAccountEmail(user.email || "");
       setAccountPhoto(user.photoURL || undefined);
-      setAccountReady(true);
+      setWorkspaceItems([]);
+      setCurrentWorkspaceId("");
       try {
         const token = await user.getIdToken();
         const response = await fetch("/api/profile", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
         if (!response.ok) throw new Error("Profile service is temporarily unavailable.");
         const data = await response.json();
         const profile = data.profile;
-        if (!profile?.onboardingComplete) { router.replace("/auth/onboarding"); return; }
+        if (!profile?.onboardingComplete) {
+          if (loadId === authLoadRef.current) router.replace("/auth/onboarding");
+          return;
+        }
+        if (loadId !== authLoadRef.current) return;
         setAccountName(profile.displayName || user.displayName || "My account");
         setAccountEmail(user.email || "");
         setAccountPhoto(profile.photoURL || user.photoURL || undefined);
-        setWorkspace(profile.workspaceName || "My workspace");
-        try {
-          const workspaceResponse = await fetch("/api/workspaces", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
-          if (workspaceResponse.ok) {
-            const workspaceData = await workspaceResponse.json();
-            const available = (workspaceData.workspaces || []).filter((item: { status?: string }) => item.status === "active");
-            const selected = available.find((item: { id: string }) => item.id === profile.defaultWorkspaceId) || available[0];
-            setWorkspaceItems(available);
-            if (selected) {
-              setCurrentWorkspaceId(selected.id);
-              setWorkspace(selected.name || "My workspace");
-            }
-          }
-        } catch (workspaceError) {
-          console.error("PostMax workspace list could not be loaded:", workspaceError);
+
+        const workspaceResponse = await fetch("/api/workspaces", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+        if (!workspaceResponse.ok) throw new Error("Workspace list is temporarily unavailable.");
+        const workspaceData = await workspaceResponse.json();
+        const available = (workspaceData.workspaces || []).filter((item: { status?: string }) => item.status === "active");
+        const selected = available.find((item: { id: string }) => item.id === profile.defaultWorkspaceId) || available[0];
+        if (loadId !== authLoadRef.current) return;
+        setWorkspaceItems(available);
+        if (selected) {
+          setCurrentWorkspaceId(selected.id);
+          setWorkspace(selected.name || "My workspace");
+        } else {
+          setWorkspace(profile.workspaceName || "My workspace");
         }
       } catch (error) {
-        console.error("PostMax profile loading failed; keeping the signed-in session:", error);
+        if (loadId === authLoadRef.current) {
+          console.error("PostMax account/workspace loading failed; keeping the signed-in session:", error);
+          setWorkspace("My workspace");
+        }
+      } finally {
+        if (loadId === authLoadRef.current) setAccountReady(true);
       }
     });
   }, [router]);

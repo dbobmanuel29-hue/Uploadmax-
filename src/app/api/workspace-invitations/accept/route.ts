@@ -76,7 +76,7 @@ export async function POST(request: Request) {
       transaction.set(profileRef, {
         uid: user.uid,
         email: user.email,
-        displayName: user.name || "",
+        ...(typeof user.name === "string" && user.name ? { displayName: user.name } : {}),
         updatedAt: FieldValue.serverTimestamp(),
         ...(profileSnapshot.exists ? {} : {
           accountStatus: "active",

@@ -7,7 +7,7 @@ import Link from "next/link";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { Brand } from "@/components/ui";
 
-const nav = [{ label: "Home", href: "/" }, { label: "Features", href: "/features" }, { label: "Pricing", href: "/pricing" }, { label: "About", href: "/about" }, { label: "Help", href: "/help" }];
+const nav = [{ label: "Home", href: "/" }, { label: "Features", href: "/features" }, { label: "Pricing", href: "/pricing" }, { label: "About", href: "/about" }, { label: "Contact", href: "/contact" }, { label: "Help", href: "/help" }];
 
 export function SiteHeader({ active }: { active?: string }) {
   const [open, setOpen] = useState(false);
@@ -27,7 +27,7 @@ export function SiteHeader({ active }: { active?: string }) {
     <Brand />
     <nav className="site-nav" aria-label="Main navigation">{nav.map(item => <Link key={item.href} href={item.href} className={active === item.href ? "active" : ""}>{item.label}</Link>)}</nav>
     <div className="site-header-actions">{authChecked && (signedIn ? <Link href="/app" className="btn btn-primary !rounded-full !px-5">Open workspace <ArrowRight size={14}/></Link> : <><Link href="/auth/sign-in" className="desktop-only text-[12px] font-bold text-heading hover:opacity-70">Log in</Link><Link href="/auth/sign-up" className="btn btn-primary !rounded-full !px-5">Get started <ArrowRight size={14}/></Link></>)}<button type="button" className="icon-btn !hidden max-[850px]:!inline-flex" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X size={19}/> : <Menu size={19}/>}</button></div>
-  </div>{open && <nav className="site-mobile-nav" aria-label="Mobile navigation">{nav.map(item=><Link key={item.href} href={item.href} onClick={()=>setOpen(false)}>{item.label}</Link>)}<Link href="/contact" onClick={()=>setOpen(false)}>Contact</Link>{authChecked && (signedIn ? <Link href="/app" onClick={()=>setOpen(false)}>Open workspace</Link> : <Link href="/auth/sign-in" onClick={()=>setOpen(false)}>Log in</Link>)}</nav>}</header>;
+  </div>{open && <nav className="site-mobile-nav" aria-label="Mobile navigation">{nav.map(item=><Link key={item.href} href={item.href} onClick={()=>setOpen(false)}>{item.label}</Link>)}{authChecked && (signedIn ? <Link href="/app" onClick={()=>setOpen(false)}>Open workspace</Link> : <Link href="/auth/sign-in" onClick={()=>setOpen(false)}>Log in</Link>)}</nav>}</header>;
 }
 
 export function SiteFooter() {

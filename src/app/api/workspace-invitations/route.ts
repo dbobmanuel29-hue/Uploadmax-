@@ -44,9 +44,11 @@ export async function POST(request: Request) {
       return Response.json({ error: "Only the workspace owner can invite another administrator." }, { status: 403 });
     }
 
-    const pending = await context.workspaceRef.collection("invitations")
-      .where("email", "==", email).where("status", "==", "pending").limit(1).get();
-    if (!pending.empty) return Response.json({ error: "A pending invitation already exists for this email." }, { status: 409 });
+    const existingForEmail = await context.workspaceRef.collection("invitations")
+      .where("email", "==", email).get();
+    if (existingForEmail.docs.some(invitation => invitation.data().status === "pending")) {
+      return Response.json({ error: "A pending invitation already exists for this email." }, { status: 409 });
+    }
 
     const token = randomBytes(32).toString("base64url");
     const tokenHash = createHash("sha256").update(token).digest("hex");

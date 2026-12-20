@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, updateProfile } from "firebase/auth";
+import { getFirebaseAuth, getGoogleProvider, isFirebaseClientConfigured } from "@/lib/firebase/client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, BarChart3, CalendarDays, Check, CheckCircle2, CloudUpload, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail, ShieldCheck, Sparkles, UsersRound } from "lucide-react";
@@ -13,8 +15,8 @@ export const authSteps = ["sign-in", "sign-up", "forgot-password", "reset-passwo
 export type AuthStep = (typeof authSteps)[number];
 const content: Record<Exclude<AuthStep, "onboarding">, { title: string; intro: string; button: string }> = {
   "sign-in": { title: "Welcome back.", intro: "Good to have you here. Pick up right where your ideas left off.", button: "Sign in" },
-  "sign-up": { title: "A better way to show up.", intro: "Create your space and make room for what’s next.", button: "Create account preview" },
-  "forgot-password": { title: "Let’s get you back in.", intro: "Enter your email to preview a password reset request.", button: "Preview reset request" },
+  "sign-up": { title: "A better way to show up.", intro: "Create your space and make room for what’s next.", button: "Create account" },
+  "forgot-password": { title: "Let’s get you back in.", intro: "Enter your email to send a secure password reset link.", button: "Send reset link" },
   "reset-password": { title: "A fresh start.", intro: "Choose a strong new password for the reset-flow preview.", button: "Preview password reset" },
   "verify-email": { title: "Check your inbox.", intro: "Email verification is part of the planned account flow. No email was sent in this preview.", button: "Preview verified state" },
   "verified": { title: "Email verified preview.", intro: "This is an example success screen. No email address has actually been verified.", button: "Explore demo workspace" },
@@ -29,7 +31,7 @@ function PasswordField({ id, label, value, onChange, placeholder = "Enter your p
   return <div className="field"><label htmlFor={id}>{label}</label><div className="relative"><input id={id} className="input !pr-11" type={visible ? "text" : "password"} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} autoComplete={autoComplete} required minLength={id === "password" && autoComplete === "current-password" ? 1 : 8}/><button type="button" onClick={() => setVisible(v => !v)} className="icon-btn absolute right-1 top-1/2 -translate-y-1/2" aria-label={visible ? "Hide password" : "Show password"}>{visible ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div></div>;
 }
 
-function GoogleButton() { const { toast } = useToast(); return <button type="button" className="btn btn-outline !min-h-[44px] w-full" onClick={() => toast("Google sign-in isn’t connected", "Firebase Authentication can be added in the backend integration phase. No sign-in occurred.", "info")}><span className="font-display text-[17px] font-extrabold text-[#4285f4]">G</span> Continue with Google</button>; }
+function GoogleButton({ onGoogle, disabled }: { onGoogle: () => void; disabled: boolean }) { return <button type="button" disabled={disabled} className="btn btn-outline !min-h-[44px] w-full" onClick={onGoogle}><span className="font-display text-[17px] font-extrabold text-[#4285f4]">G</span> Continue with Google</button>; }
 
 export default function AuthPage({ step }: { step: AuthStep }) {
   const router = useRouter(); const { toast } = useToast();
@@ -41,24 +43,71 @@ export default function AuthPage({ step }: { step: AuthStep }) {
   const isPasswordFlow = step === "sign-in" || step === "sign-up" || step === "reset-password" || step === "accept-invite";
   const needsEmail = ["sign-in", "sign-up", "forgot-password", "resend-verification", "account-recovery", "accept-invite"].includes(step);
   const strength = password.length === 0 ? 0 : [password.length >= 8, /[A-Z]/.test(password), /[0-9]/.test(password), /[^A-Za-z0-9]/.test(password)].filter(Boolean).length;
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function saveProfile(user: import("firebase/auth").User, displayName?: string) {
+    const token = await user.getIdToken();
+    const response = await fetch("/api/profile", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ displayName }) });
+    if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || "Your account was created, but your profile could not be saved. Please sign in again."); }
+  }
+  function friendlyError(reason: unknown) {
+    const code = typeof reason === "object" && reason && "code" in reason ? String(reason.code) : "";
+    if (code.includes("email-already-in-use")) return "An account already exists with this email. Try signing in.";
+    if (code.includes("invalid-credential") || code.includes("wrong-password") || code.includes("user-not-found")) return "Email or password is incorrect.";
+    if (code.includes("weak-password")) return "Choose a stronger password with at least 8 characters.";
+    if (code.includes("popup-closed-by-user")) return "Google sign-in was closed before completion.";
+    if (code.includes("too-many-requests")) return "Too many attempts. Please wait a little and try again.";
+    return reason instanceof Error ? reason.message : "Something went wrong. Please try again.";
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
+    if (!isFirebaseClientConfigured()) { setError("Firebase isn't configured yet. Create your Firebase project and add its web-app settings to the Vercel environment variables."); return; }
     if (isSignup && name.trim().length < 2) { setError("Please enter your full name."); return; }
     if (isSignup && !terms) { setError("Please agree to the terms to continue."); return; }
-    if ((isSignup || step === "reset-password") && (strength < 2 || password.length < 8)) { setError("Use at least 8 characters with a number or uppercase letter."); return; }
-    if ((isSignup || step === "reset-password") && password !== confirm) { setError("Passwords do not match."); return; }
-    if (step === "two-factor" && !/^\d{6}$/.test(code)) { setError("Enter a valid six-digit code."); return; }
+    if (isSignup && (strength < 2 || password.length < 8)) { setError("Use at least 8 characters with a number or uppercase letter."); return; }
+    if (isSignup && password !== confirm) { setError("Passwords do not match."); return; }
     setLoading(true);
-    window.setTimeout(() => {
-      setLoading(false); setSuccess(true);
-      if (step === "sign-up") { toast("Registration preview complete", "No account was created. Continuing to the onboarding preview.", "info"); router.push("/auth/onboarding"); }
-      else toast("Flow preview complete", "No account was changed and nothing was sent. Backend authentication is not connected.", "info");
-    }, 650);
+    try {
+      const auth = getFirebaseAuth();
+      if (step === "sign-up") {
+        const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
+        await updateProfile(credential.user, { displayName: name.trim() });
+        await saveProfile(credential.user, name.trim());
+        await sendEmailVerification(credential.user);
+        toast("Account created", "Check your inbox for the verification link.", "success");
+        router.push("/auth/verify-email");
+      } else if (step === "sign-in") {
+        const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
+        await saveProfile(credential.user, credential.user.displayName || "");
+        router.push(credential.user.emailVerified ? "/app" : "/auth/verify-email");
+      } else if (step === "forgot-password") {
+        await sendPasswordResetEmail(auth, email.trim());
+        setSuccess(true);
+        toast("Password reset email sent", "If an account exists for that address, Firebase will send a reset link.", "success");
+      } else if (step === "resend-verification") {
+        if (!auth.currentUser) throw new Error("Sign in first to request another verification email.");
+        await sendEmailVerification(auth.currentUser);
+        setSuccess(true);
+        toast("Verification email sent", "Check your inbox and spam folder.", "success");
+      } else {
+        throw new Error("This account flow is not enabled yet. Email/password sign-in, registration and password reset are the first connected flows.");
+      }
+    } catch (reason) { setError(friendlyError(reason)); }
+    finally { setLoading(false); }
   }
-  return <div className="auth-layout"><aside className="auth-art"><Brand/><div className="auth-art-deco"/><div className="auth-art-content"><span className="text-[11px] font-extrabold tracking-[.14em] text-[#b9d7bd]">THOUGHTFULLY BUILT FOR WHAT&apos;S NEXT</span><h2 className="mt-5">Your ideas deserve a place to grow.</h2><p>One calm, connected workspace to create, plan, and make every post count.</p><div className="relative"><img src="https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1200&q=78" className="auth-art-photo" alt="Creators working together"/><div className="absolute bottom-[-3px] right-2 z-10 rounded-lg border border-white/20 bg-white px-3 py-2 text-[#173e32] shadow-xl"><div className="flex items-center gap-2"><CheckCircle2 size={15} className="text-[#468f5e]"/><span className="text-[10px] font-bold">Good ideas, in motion.</span></div></div></div></div><p className="relative z-10 text-[10px] text-[#9ebfab]">© {new Date().getFullYear()} PostMax · Frontend preview</p></aside><main className="auth-form-side"><div className="auth-form-card"><div className="mb-10 flex items-center justify-between lg:justify-end"><Link href="/" className="inline-flex items-center gap-1.5 text-[12px] font-bold text-muted hover:text-heading lg:hidden"><ArrowLeft size={14}/> Home</Link></div><div className="eyebrow">POSTMAX ACCOUNT</div><h1 className="mt-4">{success && !["sign-up", "verified"].includes(step) ? "Preview complete." : info.title}</h1><p className="auth-intro">{success && step !== "sign-up" ? "This interface is ready for backend integration. No live account action took place." : info.intro}</p>
+  async function handleGoogleSignIn() {
+    setError("");
+    if (!isFirebaseClientConfigured()) { setError("Firebase isn't configured yet. Add your Firebase web-app settings first."); return; }
+    setLoading(true);
+    try {
+      const credential = await signInWithPopup(getFirebaseAuth(), getGoogleProvider());
+      await saveProfile(credential.user, credential.user.displayName || "");
+      router.push("/app");
+    } catch (reason) { setError(friendlyError(reason)); }
+    finally { setLoading(false); }
+  }
+  return <div className="auth-layout"><aside className="auth-art"><Brand/><div className="auth-art-deco"/><div className="auth-art-content"><span className="text-[11px] font-extrabold tracking-[.14em] text-[#b9d7bd]">THOUGHTFULLY BUILT FOR WHAT&apos;S NEXT</span><h2 className="mt-5">Your ideas deserve a place to grow.</h2><p>One calm, connected workspace to create, plan, and make every post count.</p><div className="relative"><img src="https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1200&q=78" className="auth-art-photo" alt="Creators working together"/><div className="absolute bottom-[-3px] right-2 z-10 rounded-lg border border-white/20 bg-white px-3 py-2 text-[#173e32] shadow-xl"><div className="flex items-center gap-2"><CheckCircle2 size={15} className="text-[#468f5e]"/><span className="text-[10px] font-bold">Good ideas, in motion.</span></div></div></div></div><p className="relative z-10 text-[10px] text-[#9ebfab]">© {new Date().getFullYear()} PostMax · Your workspace starts here</p></aside><main className="auth-form-side"><div className="auth-form-card"><div className="mb-10 flex items-center justify-between lg:justify-end"><Link href="/" className="inline-flex items-center gap-1.5 text-[12px] font-bold text-muted hover:text-heading lg:hidden"><ArrowLeft size={14}/> Home</Link></div><div className="eyebrow">POSTMAX ACCOUNT</div><h1 className="mt-4">{success && !["sign-up", "verified"].includes(step) ? "Preview complete." : info.title}</h1><p className="auth-intro">{success && step !== "sign-up" ? "This interface is ready for backend integration. No live account action took place." : info.intro}</p>
   {step === "accept-invite" && <div className="mt-6 flex items-center gap-3 rounded-xl border border-border bg-[var(--surface-alt)] p-4"><span className="workspace-logo">S</span><div><b className="text-[12px]">Studio North</b><p className="text-[11px] text-muted">Example invitation · Editor role</p></div></div>}
   {step === "verify-email" || step === "verified" ? <div className="mt-8"><span className="grid h-14 w-14 place-items-center rounded-xl bg-[var(--soft)] text-brand">{step === "verified" ? <CheckCircle2 size={27}/> : <Mail size={27}/>}</span><div className="mt-6 rounded-xl border border-border bg-[var(--surface-alt)] p-4 text-[12px] leading-[1.7] text-muted">{step === "verified" ? "Example confirmation state only. Real verification requires Firebase Authentication or another secure provider." : "The verification flow will send an email after authentication is connected. Nothing has been sent from this preview."}</div><Link href={step === "verified" ? "/app" : "/auth/verified"} className="btn btn-primary mt-6 w-full">{info.button} <ArrowRight size={15}/></Link>{step === "verify-email" && <Link href="/auth/resend-verification" className="mt-5 block text-center text-[12px] font-bold text-brand">Preview resend verification</Link>}</div> : success ? <div className="mt-8 rounded-xl bg-[var(--soft)] p-6"><CheckCircle2 size={27} className="text-[#45935e]"/><p className="mt-3 text-[13px] font-bold">{step === "sign-in" ? "Explore the workspace without signing in." : "This was a frontend preview."}</p><p className="mt-2 text-[12px] leading-relaxed text-muted">No email was sent, no account was accessed, and no information was saved remotely.</p><Link href={step === "accept-invite" ? "/auth/onboarding" : "/app"} className="btn btn-primary mt-5">{step === "accept-invite" ? "Preview onboarding" : "Explore demo workspace"} <ArrowRight size={15}/></Link></div> : <>
-    {(step === "sign-up" || step === "sign-in") && <div className="mt-7"><GoogleButton/><div className="auth-divider my-5">or continue with email</div></div>}
+    {(step === "sign-up" || step === "sign-in") && <div className="mt-7"><GoogleButton onGoogle={handleGoogleSignIn} disabled={loading}/><div className="auth-divider my-5">or continue with email</div></div>}
     <form onSubmit={submit} className={step === "sign-up" || step === "sign-in" ? "!mt-0" : ""}>
       {isSignup && <div className="field"><label htmlFor="auth-name">Full name</label><input id="auth-name" className="input" placeholder="Your full name" value={name} onChange={e => setName(e.target.value)} autoComplete="name" required minLength={2}/></div>}
       {needsEmail && <div className="field"><label htmlFor="auth-email">Email address</label><input id="auth-email" type="email" className="input" placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" required/></div>}
@@ -67,9 +116,9 @@ export default function AuthPage({ step }: { step: AuthStep }) {
       {step === "sign-in" && <div className="-mt-1 flex items-center justify-between"><label className="flex cursor-pointer items-center gap-2 text-[11px] font-semibold text-muted"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} className="accent-[#31724e]"/> Remember me</label><Link href="/auth/forgot-password" className="text-[11px] font-bold text-brand hover:underline">Forgot password?</Link></div>}
       {isSignup && <label className="flex cursor-pointer items-start gap-2 text-[11px] leading-[1.6] text-muted"><input type="checkbox" className="mt-[3px] accent-[#31724e]" checked={terms} onChange={e => setTerms(e.target.checked)}/><span>I agree to the <Link href="/terms" className="font-bold text-brand hover:underline">Terms of Service</Link> and <Link href="/privacy" className="font-bold text-brand hover:underline">Privacy Policy</Link>.</span></label>}
       {error && <p className="auth-error" role="alert">{error}</p>}
-      <button type="submit" className="btn btn-primary !min-h-[46px] w-full" disabled={loading}>{loading ? <><LoaderCircle size={16} className="animate-spin"/> Previewing...</> : <>{info.button} <ArrowRight size={15}/></>}</button>
+      <button type="submit" className="btn btn-primary !min-h-[46px] w-full" disabled={loading}>{loading ? <><LoaderCircle size={16} className="animate-spin"/> Connecting...</> : <>{info.button} <ArrowRight size={15}/></>}</button>
     </form>
-    <p className="mt-4 text-center text-[11px] leading-relaxed text-muted">Frontend preview · no live authentication or emails</p>
+    <p className="mt-4 text-center text-[11px] leading-relaxed text-muted">Secure account access powered by Firebase Authentication.</p>
   </>}
-  <div className="mt-8 border-t border-border pt-6 text-center text-[12px] text-muted">{step === "sign-in" ? <>New to PostMax? <Link href="/auth/sign-up" className="font-bold text-brand hover:underline">Create an account preview</Link></> : step === "sign-up" ? <>Already have an account? <Link href="/auth/sign-in" className="font-bold text-brand hover:underline">Sign in</Link></> : <Link href="/auth/sign-in" className="inline-flex items-center gap-1 font-bold text-brand hover:underline"><ArrowLeft size={13}/> Back to sign in</Link>}</div><Reveal delay={120}><section className="mt-9 border-t border-border pt-7" aria-label="What PostMax brings together"><div className="eyebrow justify-center">ONE WORKSPACE, MANY MOVES</div><div className="mt-5 grid grid-cols-3 gap-2">{[{ icon: CalendarDays, title: "Plan", text: "See the week ahead" }, { icon: CloudUpload, title: "Preserve", text: "Keep originals intact" }, { icon: BarChart3, title: "Learn", text: "Spot what resonated" }].map(item => <div key={item.title} className="rounded-xl border border-border bg-[var(--surface-alt)] px-3 py-4 text-center transition-transform duration-300 hover:-translate-y-1"><item.icon size={19} className="mx-auto text-brand" /><b className="mt-2 block text-[11px]">{item.title}</b><span className="mt-1 block text-[9px] leading-relaxed text-muted">{item.text}</span></div>)}</div><p className="mt-4 flex items-center justify-center gap-2 text-center text-[10px] text-muted"><UsersRound size={13} className="text-brand" /> Built for creators, brands, agencies, and the teams behind them.</p></section></Reveal><div className="mt-8 text-center"><Link href="/app" className="text-[11px] font-bold text-muted underline-offset-4 hover:text-brand hover:underline">Or explore the sample workspace without an account →</Link></div></div></main></div>;
+  <div className="mt-8 border-t border-border pt-6 text-center text-[12px] text-muted">{step === "sign-in" ? <>New to PostMax? <Link href="/auth/sign-up" className="font-bold text-brand hover:underline">Create an account</Link></> : step === "sign-up" ? <>Already have an account? <Link href="/auth/sign-in" className="font-bold text-brand hover:underline">Sign in</Link></> : <Link href="/auth/sign-in" className="inline-flex items-center gap-1 font-bold text-brand hover:underline"><ArrowLeft size={13}/> Back to sign in</Link>}</div><Reveal delay={120}><section className="mt-9 border-t border-border pt-7" aria-label="What PostMax brings together"><div className="eyebrow justify-center">ONE WORKSPACE, MANY MOVES</div><div className="mt-5 grid grid-cols-3 gap-2">{[{ icon: CalendarDays, title: "Plan", text: "See the week ahead" }, { icon: CloudUpload, title: "Preserve", text: "Keep originals intact" }, { icon: BarChart3, title: "Learn", text: "Spot what resonated" }].map(item => <div key={item.title} className="rounded-xl border border-border bg-[var(--surface-alt)] px-3 py-4 text-center transition-transform duration-300 hover:-translate-y-1"><item.icon size={19} className="mx-auto text-brand" /><b className="mt-2 block text-[11px]">{item.title}</b><span className="mt-1 block text-[9px] leading-relaxed text-muted">{item.text}</span></div>)}</div><p className="mt-4 flex items-center justify-center gap-2 text-center text-[10px] text-muted"><UsersRound size={13} className="text-brand" /> Built for creators, brands, agencies, and the teams behind them.</p></section></Reveal><div className="mt-8 text-center"><Link href="/app" className="text-[11px] font-bold text-muted underline-offset-4 hover:text-brand hover:underline">Or explore the sample workspace without an account →</Link></div></div></main></div>;
 }

@@ -229,7 +229,6 @@ export function SettingsPage() {
   const { toast } = useToast();
   const [user, setUser] = useState<User | null>(null);
   const [name, setName] = useState("");
-  const [workspace, setWorkspace] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -239,14 +238,7 @@ export function SettingsPage() {
       setUser(current);
       if (!current) { setLoading(false); return; }
       setName(current.displayName || "");
-      try {
-        const token = await current.getIdToken();
-        const response = await fetch("/api/profile", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
-        const data = await response.json();
-        if (response.ok) setWorkspace(data.profile?.workspaceName || "");
-      } catch (reason) {
-        console.error("Could not load workspace settings", reason);
-      } finally { setLoading(false); }
+      setLoading(false);
     });
   }, []);
 

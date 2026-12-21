@@ -40,8 +40,8 @@ function timestampMillis(value: unknown) {
 }
 
 export async function getOwnedWorkspaceIds(db: Firestore, ownerId: string) {
-  const mirror = await db.collection("users").doc(ownerId).collection("workspaceMemberships").where("role", "==", "owner").where("status", "==", "active").get();
-  const ids = new Set(mirror.docs.map(doc => doc.id));
+  const mirror = await db.collection("users").doc(ownerId).collection("workspaceMemberships").where("role", "==", "owner").get();
+  const ids = new Set(mirror.docs.filter(doc => doc.data()?.status === "active").map(doc => doc.id));
   const legacyRef = db.collection("workspaces").doc(ownerId);
   const legacyMember = await legacyRef.collection("members").doc(ownerId).get();
   if (legacyMember.exists && legacyMember.data()?.role === "owner" && legacyMember.data()?.status === "active") ids.add(ownerId);

@@ -1,5 +1,6 @@
 import "server-only";
 import type { Firestore } from "firebase-admin/firestore";
+import { isPostMaxOwner } from "@/lib/firebase/admin";
 
 export const PLAN_LIMITS = {
   free: { workspaces: 2, teamMembers: 2, socialAccounts: 2, monthlyPosts: 20, aiCredits: 20, storageBytes: 1024 ** 3, analyticsDays: 7, campaigns: 1, approvals: false, reports: false, inbox: false },
@@ -21,6 +22,7 @@ export function isPlanId(value: unknown): value is PlanId {
 }
 
 export async function getEffectivePlan(db: Firestore, uid: string): Promise<PlanId> {
+  if (await isPostMaxOwner(uid)) return "business";
   const profile = await db.collection("users").doc(uid).get();
   const data = profile.data() || {};
   const subscription = data.subscription && typeof data.subscription === "object" ? data.subscription as Record<string, unknown> : {};
@@ -60,6 +62,7 @@ export async function getWorkspaceEntitlement(db: Firestore, workspaceId: string
   const snapshot = await workspaceRef.get();
   if (!snapshot.exists) return { allowed: false, reason: "Workspace not found.", plan: "free" as PlanId, limit: 2, ownerId: "" };
   const ownerId = typeof snapshot.data()?.ownerId === "string" ? snapshot.data()!.ownerId : workspaceId;
+  if (await isPostMaxOwner(ownerId)) return { allowed: true, reason: null, plan: "business" as PlanId, limit: Number.MAX_SAFE_INTEGER, ownerId, isAdmin: true };
   const plan = await getEffectivePlan(db, ownerId);
   const limit = PLAN_LIMITS[plan].workspaces;
   const ownedIds = await getOwnedWorkspaceIds(db, ownerId);
@@ -68,6 +71,10 @@ export async function getWorkspaceEntitlement(db: Firestore, workspaceId: string
 }
 
 export async function getPlanSummary(db: Firestore, uid: string) {
+  if (await isPostMaxOwner(uid)) {
+    const ownedIds = await getOwnedWorkspaceIds(db, uid);
+    return { plan: "admin" as const, isAdmin: true, limits: { workspaces: Number.MAX_SAFE_INTEGER, teamMembers: Number.MAX_SAFE_INTEGER, socialAccounts: Number.MAX_SAFE_INTEGER, monthlyPosts: Number.MAX_SAFE_INTEGER, aiCredits: Number.MAX_SAFE_INTEGER, storageBytes: Number.MAX_SAFE_INTEGER, analyticsDays: Number.MAX_SAFE_INTEGER, campaigns: Number.MAX_SAFE_INTEGER, approvals: true, reports: true, inbox: true }, ownedWorkspaceCount: ownedIds.length, accessibleWorkspaceIds: ownedIds, lockedWorkspaceIds: [] as string[] };
+  }
   const plan = await getEffectivePlan(db, uid);
   const limits = PLAN_LIMITS[plan];
   const ownedIds = await getOwnedWorkspaceIds(db, uid);

@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebase/admin";
+import { getEffectivePlan, PLAN_LIMITS } from "@/lib/firebase/plan-entitlements";
 import { isWorkspaceRole, requireWorkspaceRole, workspaceErrorResponse } from "@/lib/firebase/workspaces";
 
 export const runtime = "nodejs";
@@ -49,6 +50,15 @@ export async function POST(request: Request) {
     }
 
     const context = await requireWorkspaceRole(request, workspaceId, ["owner", "admin"]);
+    const ownerId = typeof context.workspace.ownerId === "string" ? context.workspace.ownerId : workspaceId;
+    const plan = await getEffectivePlan(context.db, ownerId);
+    const [members, pendingInvitations] = await Promise.all([
+      context.workspaceRef.collection("members").where("status", "==", "active").get(),
+      context.workspaceRef.collection("invitations").where("status", "==", "pending").get(),
+    ]);
+    if (members.size + pendingInvitations.size >= PLAN_LIMITS[plan].teamMembers) {
+      return Response.json({ error: "Your " + plan + " plan allows up to " + PLAN_LIMITS[plan].teamMembers + " team members per workspace, including pending invitations.", code: "TEAM_LIMIT_REACHED", plan, limit: PLAN_LIMITS[plan].teamMembers }, { status: 403 });
+    }
     if (context.role === "admin" && role === "admin") {
       return Response.json({ error: "Only the workspace owner can invite another administrator." }, { status: 403 });
     }

@@ -56,8 +56,14 @@ export async function DELETE(request: Request) {
 
     const memberships = await db.collection("users").doc(user.uid).collection("workspaceMemberships")
       .where("status", "==", "active").get();
-    const legacyOwned = workspaceId === user.uid;
-    const ownedCount = memberships.docs.filter(item => item.data().role === "owner").length + (legacyOwned && !memberships.docs.some(item => item.id === workspaceId) ? 1 : 0);
+    const legacyRef = db.collection("workspaces").doc(user.uid);
+    const legacyMember = await legacyRef.collection("members").doc(user.uid).get();
+    const hasUnmirroredLegacyOwnership = legacyMember.exists &&
+      legacyMember.data()?.status === "active" &&
+      legacyMember.data()?.role === "owner" &&
+      !memberships.docs.some(item => item.id === user.uid);
+    const ownedCount = memberships.docs.filter(item => item.data().role === "owner").length +
+      (hasUnmirroredLegacyOwnership ? 1 : 0);
     if (ownedCount < 2) return Response.json({ error: "You cannot delete your last owned workspace. Create or own another workspace first." }, { status: 409 });
 
     // Mark first so a retry can safely resume cleanup and the workspace is no longer offered for normal use.
@@ -83,7 +89,7 @@ export async function DELETE(request: Request) {
         if (publicId && resourceType) {
           if (!cloudName || !apiKey || !apiSecret) {
             await workspaceRef.set({ status: "active", deletionError: "Cloudinary credentials are unavailable; media was not removed." }, { merge: true });
-            return Response.json({ error: "Cloudinary is not configured, so workspace media could not be safely deleted. Nothing else was removed." }, { status: 503 });
+            return Response.json({ error: "Cloudinary is not configured, so workspace media could not be safely deleted. The workspace was reactivated; any remaining data was retained." }, { status: 503 });
           }
           const timestamp = Math.floor(Date.now() / 1000);
           const params = { invalidate: "true", public_id: publicId, timestamp: String(timestamp) };
@@ -96,7 +102,7 @@ export async function DELETE(request: Request) {
           const result = await response.json().catch(() => ({}));
           if (!response.ok || !["ok", "not found"].includes(String(result.result || "").toLowerCase())) {
             await workspaceRef.set({ status: "active", deletionError: "Cloudinary could not remove all workspace media." }, { merge: true });
-            return Response.json({ error: "Cloudinary could not remove all workspace media. The workspace has been reactivated; no workspace records were deleted." }, { status: 502 });
+            return Response.json({ error: "Cloudinary could not remove all workspace media. The workspace has been reactivated and its remaining records were retained. Some media may already have been removed; retry deletion to continue." }, { status: 502 });
           }
         }
         await mediaDoc.ref.delete();

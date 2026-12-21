@@ -58,6 +58,9 @@ paths:
     post:
       summary: MCP JSON-RPC endpoint
       description: "Supports initialize, ping, tools/list and tools/call. Tools: postmax_workspace_summary (workspace:read), postmax_list_media, postmax_search_media, postmax_get_media, postmax_list_media_groups (media:read). Results are restricted to the active workspace."
+      responses:
+        "200":
+          description: JSON-RPC response
   /developer/v1/workspace:
     get:
       summary: Read active workspace summary
@@ -102,9 +105,6 @@ paths:
           description: Invalid or missing bearer token
         "403":
           description: Missing media:read scope
-      responses:
-        "200":
-          description: JSON-RPC response
 `;
 
 export async function GET() {

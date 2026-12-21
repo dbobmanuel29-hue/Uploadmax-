@@ -8,17 +8,18 @@ export async function GET(request: Request) {
   try {
     const caller = await verifyRequestUser(request);
     if (!(await isPostMaxOwner(caller.uid))) return Response.json({ error: "Platform administrator access required." }, { status: 403 });
-    const [users, workspaces, authUsers] = await Promise.all([
+    const [users, workspaces, authUsers, pendingReviewDocs] = await Promise.all([
       getAdminDb().collection("users").get(),
       getAdminDb().collection("workspaces").get(),
       getAdminAuth().listUsers(1000),
+      getAdminDb().collection("publicReviews").where("moderationStatus", "==", "pending").get(),
     ]);
     const activeSubscriptions = users.docs.filter(doc => {
       const data = doc.data();
       const subscription = data.subscription && typeof data.subscription === "object" ? data.subscription as Record<string, unknown> : {};
       return ["active", "trialing", "canceling"].includes(String(subscription.status || data.subscriptionStatus || ""));
     }).length;
-    const pendingReviews = users.docs.filter(doc => doc.data()?.accountStatus === "pending_review").length;
+    const pendingReviews = pendingReviewDocs.size;
     return Response.json({
       ok: true,
       admin: { email: caller.email, uid: caller.uid },

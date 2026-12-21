@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase/admin";
+import { getWorkspaceEntitlement } from "@/lib/firebase/plan-entitlements";
 
 export const runtime = "nodejs";
 
@@ -42,6 +43,19 @@ async function authenticate(request: Request) {
   return null;
 }
 
+async function getWorkspaceContext(uid: string) {
+  const db = getAdminDb();
+  const profile = await db.collection("users").doc(uid).get();
+  const workspaceId = typeof profile.data()?.defaultWorkspaceId === "string" ? profile.data()!.defaultWorkspaceId : uid;
+  const [workspace, member] = await Promise.all([
+    db.collection("workspaces").doc(workspaceId).get(),
+    db.collection("workspaces").doc(workspaceId).collection("members").doc(uid).get(),
+  ]);
+  if (!workspace.exists || !member.exists || member.data()?.status !== "active") throw new Error("The active workspace could not be verified.");
+  const entitlement = await getWorkspaceEntitlement(db, workspaceId);
+  if (!entitlement.allowed) throw new Error(entitlement.reason || "This workspace is locked by its owner's plan.");
+  return { id: workspaceId, name: String(workspace.data()?.name || "PostMax workspace") };
+}
 async function recordUsage(uid: string, appId: string, method: string, outcome: string, durationMs: number, detail?: string) {
   try {
     await getAdminDb().collection("developerApiUsage").add({
@@ -118,8 +132,11 @@ export async function POST(request: Request) {
     const db = getAdminDb();
     if (name === "postmax_workspace_summary") {
       if (!auth.scopes.includes("workspace:read")) { await recordUsage(auth.uid, auth.appId, name, "failed", Date.now() - startedAt, "Missing workspace:read permission"); return fail(id, -32003, "This API key does not have workspace:read permission."); }
-      const media = await db.collection("users").doc(auth.uid).collection("media").count().get();
-      const result = { mediaItems: media.data().count, workspace: "PostMax" };
+      const workspace = await getWorkspaceContext(auth.uid);
+      const mediaRef = db.collection("users").doc(auth.uid).collection("media");
+      const mediaQuery = workspace.id === auth.uid ? mediaRef : mediaRef.where("workspaceId", "==", workspace.id);
+      const media = await mediaQuery.count().get();
+      const result = { mediaItems: media.data().count, workspace: workspace.name };
       await recordUsage(auth.uid, auth.appId, name, "success", Date.now() - startedAt);
       return rpc(id, { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result, isError: false });
     }
@@ -127,13 +144,16 @@ export async function POST(request: Request) {
       if (!auth.scopes.includes("media:read")) { await recordUsage(auth.uid, auth.appId, name, "failed", Date.now() - startedAt, "Missing media:read permission"); return fail(id, -32003, "This API key does not have media:read permission."); }
       const requested = Number(args.limit || 20);
       const limit = Number.isFinite(requested) ? Math.min(50, Math.max(1, Math.floor(requested))) : 20;
-      const media = await db.collection("users").doc(auth.uid).collection("media").orderBy("createdAt", "desc").limit(limit).get();
+      const workspace = await getWorkspaceContext(auth.uid);
+      const mediaRef = db.collection("users").doc(auth.uid).collection("media");
+      const mediaQuery = workspace.id === auth.uid ? mediaRef : mediaRef.where("workspaceId", "==", workspace.id);
+      const media = await mediaQuery.orderBy("createdAt", "desc").limit(limit).get();
       const items = media.docs.map(doc => {
         const data = doc.data();
         return { id: doc.id, name: data.name || data.originalFilename || "Untitled media", type: data.resourceType || data.type || "unknown", format: data.format || null, bytes: data.bytes || null, url: data.secureUrl || data.url || null };
       });
       await recordUsage(auth.uid, auth.appId, name, "success", Date.now() - startedAt);
-      return rpc(id, { content: [{ type: "text", text: JSON.stringify(items) }], structuredContent: { items }, isError: false });
+      return rpc(id, { content: [{ type: "text", text: JSON.stringify(items) }], structuredContent: { items, workspace: workspace.name }, isError: false });
     }
     await recordUsage(auth.uid, auth.appId, name || "unknown_tool", "failed", Date.now() - startedAt, "Unknown MCP tool");
     return fail(id, -32602, "Unknown tool.");

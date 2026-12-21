@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, BarChart3, BookOpen, CalendarDays, CheckCircle2, CloudUpload, HeartHandshake, MessageCircle, ShieldCheck, Sparkles, UsersRound } from "lucide-react";
 import { PublicAccountLink, SiteFooter, SiteHeader } from "./SiteChrome";
@@ -38,9 +39,9 @@ const questions = [
   ["When will pricing be available?","Pricing will be announced after plan limits and payment processing have been finalized."],
 ];
 
-function PageHero({slug}:{slug:Slug}) {
+function PageHero({slug,content}:{slug:Slug;content?:{eyebrow?:string;title?:string;description?:string}}) {
   const info=pageInfo[slug];
-  return <section className="public-page-hero"><div className="site-container"><Reveal><div className="eyebrow">{info.eyebrow}</div><h1>{info.title}</h1><p>{info.description}</p></Reveal></div></section>;
+  return <section className="public-page-hero"><div className="site-container"><Reveal><div className="eyebrow">{content?.eyebrow || info.eyebrow}</div><h1>{content?.title || info.title}</h1><p>{content?.description || info.description}</p></Reveal></div></section>;
 }
 
 function About() {
@@ -136,5 +137,7 @@ function Status() {
 }
 
 export default function PublicPage({slug}:{slug:Slug}) {
-  return <div className="marketing"><SiteHeader active={`/${slug}`}/><main id="main-content" tabIndex={-1}><PageHero slug={slug}/>{slug==="about"&&<About/>}{slug==="features"&&<Features/>}{slug==="pricing"&&<Pricing/>}{slug==="help"&&<Help/>}{slug==="faq"&&<FAQ/>}{(slug==="privacy"||slug==="terms"||slug==="cookies")&&<Legal slug={slug} />}{slug==="status"&&<Status/>}<PublicSupplement slug={slug}/></main><SiteFooter/></div>;
+  const [pageContent,setPageContent]=useState<{eyebrow?:string;title?:string;description?:string}>({});
+  useEffect(()=>{fetch("/api/site-pages",{cache:"no-store"}).then(r=>r.json()).then(data=>setPageContent(data.pages?.[slug]||{})).catch(()=>undefined);},[slug]);
+  return <div className="marketing"><SiteHeader active={`/${slug}`}/><main id="main-content" tabIndex={-1}><PageHero slug={slug} content={pageContent}/>{slug==="about"&&<About/>}{slug==="features"&&<Features/>}{slug==="pricing"&&<Pricing/>}{slug==="help"&&<Help/>}{slug==="faq"&&<FAQ/>}{(slug==="privacy"||slug==="terms"||slug==="cookies")&&<Legal slug={slug} />}{slug==="status"&&<Status/>}<PublicSupplement slug={slug}/></main><SiteFooter/></div>;
 }

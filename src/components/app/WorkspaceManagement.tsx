@@ -41,7 +41,7 @@ export function WorkspaceManagement() {
     catch (reason) { setError(reason instanceof Error ? reason.message : "Could not load workspaces."); }
     finally { setLoading(false); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }));
+  }), []);
 
   const selected = items.find(item => item.id === selectedId);
   const canManage = selected?.role === "owner";

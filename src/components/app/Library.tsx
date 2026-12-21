@@ -58,7 +58,7 @@ export default function LibraryPage() {
     return new Promise(async (resolve, reject) => {
       try {
         const resourceType = file.type.startsWith("video/") ? "video" : "image";
-        const authResponse = await fetch("/api/media/signature", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ resourceType }) });
+        const authResponse = await fetch("/api/media/signature", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ resourceType, bytes: file.size }) });
         const signed = await authResponse.json();
         if (!authResponse.ok) throw new Error(signed.error || "Upload authorization failed.");
         const data = new FormData();

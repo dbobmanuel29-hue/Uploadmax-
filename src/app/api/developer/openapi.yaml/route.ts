@@ -105,6 +105,58 @@ paths:
           description: Invalid or missing bearer token
         "403":
           description: Missing media:read scope
+    patch:
+      summary: Update media metadata
+      description: Requires media:write. Updates only name, folder and/or collection for one item in the active workspace.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  pattern: "^[a-f0-9]{64}$"
+                name:
+                  type: string
+                  maxLength: 240
+                folder:
+                  type: string
+                  maxLength: 80
+                collection:
+                  type: string
+                  maxLength: 80
+              required: [id]
+              additionalProperties: false
+      responses:
+        "200":
+          description: Media metadata updated
+        "403":
+          description: Missing media:write scope
+    delete:
+      summary: Permanently delete one media item
+      description: Requires media:delete and X-PostMax-Confirm header set to DELETE. Bulk deletion is not supported.
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: "^[a-f0-9]{64}$"
+        - name: X-PostMax-Confirm
+          in: header
+          required: true
+          schema:
+            type: string
+            enum: [DELETE]
+      responses:
+        "200":
+          description: Media deleted
+        "403":
+          description: Missing media:delete scope
+        "428":
+          description: Explicit deletion confirmation required
 `;
 
 export async function GET() {

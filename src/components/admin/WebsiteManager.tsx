@@ -9,6 +9,7 @@ type PageSlug = string;
 type SectionType = "text"|"feature"|"image"|"cta";
 type Section = {id:string;type:SectionType;title:string;body:string;imageUrl:string;buttonLabel:string;buttonUrl:string};
 type Fields = {eyebrow:string;title:string;description:string;seoTitle:string;seoDescription:string;sections:Section[]};
+type StoredPage = Partial<Fields> & {isCustom?:boolean};
 const empty:Fields={eyebrow:"",title:"",description:"",seoTitle:"",seoDescription:"",sections:[]};
 type SiteLink={label:string;href:string;group?:string};
 type Design={brand:string;brandHover:string;background:string;surface:string;text:string;muted:string;logoText:string;footerText:string;navLinks:SiteLink[];footerLinks:SiteLink[]};
@@ -18,7 +19,7 @@ const newSection=(type:SectionType):Section=>({id:"section-"+Date.now()+"-"+Math
 export default function WebsiteManager(){
  const [token,setToken]=useState(""),[slug,setSlug]=useState<PageSlug>("home");
  const [newSlug,setNewSlug]=useState(""),[newTitle,setNewTitle]=useState(""),[preview,setPreview]=useState(false);
- const [all,setAll]=useState<Record<string,Partial<Fields>>>({}),[fields,setFields]=useState<Fields>(empty);
+ const [all,setAll]=useState<Record<string,StoredPage>>({}),[fields,setFields]=useState<Fields>(empty);
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
  const [design,setDesign]=useState<Design>(defaultDesign),[designSaving,setDesignSaving]=useState(false);
  useEffect(()=>onAuthStateChanged(getFirebaseAuth(),async user=>{if(user)setToken(await user.getIdToken());}),[]);

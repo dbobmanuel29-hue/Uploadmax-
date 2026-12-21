@@ -1,4 +1,5 @@
 name: PostMax CI
+# Keep lint, type-check and production build in the required verification gate.
 
 on:
   push:

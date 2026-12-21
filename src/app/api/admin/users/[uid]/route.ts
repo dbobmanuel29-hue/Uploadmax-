@@ -11,10 +11,19 @@ export async function PATCH(request: Request, context: { params: Promise<{ uid: 
     const { uid } = await context.params;
     if (await isPostMaxOwner(uid)) return Response.json({ error: "The platform-owner account cannot be modified here." }, { status: 403 });
     const body = await request.json();
-    if (typeof body.disabled !== "boolean") return Response.json({ error: "Provide disabled: true or false." }, { status: 400 });
-    await getAdminAuth().updateUser(uid, { disabled: body.disabled });
-    await writeAdminAudit(admin.uid, body.disabled ? "user.suspended" : "user.reactivated", "user", uid, { disabled: body.disabled });
-    return Response.json({ ok: true, disabled: body.disabled });
+    if (typeof body.disabled === "boolean") {
+      await getAdminAuth().updateUser(uid, { disabled: body.disabled });
+      await writeAdminAudit(admin.uid, body.disabled ? "user.suspended" : "user.reactivated", "user", uid, { disabled: body.disabled });
+      return Response.json({ ok: true, disabled: body.disabled });
+    }
+    if (typeof body.displayName === "string") {
+      const displayName = body.displayName.trim();
+      if (!displayName || displayName.length > 80) return Response.json({ error: "Display name must be between 1 and 80 characters." }, { status: 400 });
+      await getAdminAuth().updateUser(uid, { displayName });
+      await writeAdminAudit(admin.uid, "user.profile_updated", "user", uid, { displayName });
+      return Response.json({ ok: true, displayName });
+    }
+    return Response.json({ error: "Provide a supported account change." }, { status: 400 });
   } catch (error) { return adminError(error); }
 }
 

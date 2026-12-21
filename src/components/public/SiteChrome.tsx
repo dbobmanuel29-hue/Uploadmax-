@@ -12,6 +12,7 @@ const nav = [{ label: "Home", href: "/" }, { label: "Features", href: "/features
 export function PublicAccountLink({ className = "btn btn-primary", children, signedInLabel = "Open workspace" }: { className?: string; children: ReactNode; signedInLabel?: string }) {
   const [signedIn, setSignedIn] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
+  const signOut = async () => { await getFirebaseAuth().signOut(); window.location.href = "/auth/sign-in"; };
   useEffect(() => {
     try {
       return onAuthStateChanged(getFirebaseAuth(), user => {
@@ -52,7 +53,7 @@ export function SiteHeader({ active }: { active?: string }) {
     <Brand />
     <a className="skip-to-content" href="#main-content">Skip to content</a><nav className="site-nav" aria-label="Main navigation">{nav.map(item => <Link key={item.href} href={item.href} aria-current={active === item.href ? "page" : undefined} className={active === item.href ? "active" : ""}>{item.label}</Link>)}</nav>
     <div className="site-header-actions">{authChecked && (signedIn ? <Link href="/app" className="btn btn-primary !rounded-full !px-5">Open workspace <ArrowRight size={14}/></Link> : <><Link href="/auth/sign-in" className="desktop-only text-[12px] font-bold text-heading hover:opacity-70">Log in</Link><Link href="/auth/sign-up" className="btn btn-primary !rounded-full !px-5">Get started <ArrowRight size={14}/></Link></>)}<button type="button" className="icon-btn !hidden max-[850px]:!inline-flex" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="public-mobile-navigation" onClick={() => setOpen(!open)}>{open ? <X size={19}/> : <Menu size={19}/>}</button></div>
-  </div>{open && <nav className="site-mobile-nav" id="public-mobile-navigation" aria-label="Mobile navigation">{nav.map(item=><Link key={item.href} href={item.href} aria-current={active === item.href ? "page" : undefined} onClick={()=>setOpen(false)}>{item.label}</Link>)}{authChecked && (signedIn ? <Link href="/app" onClick={()=>setOpen(false)}>Open workspace</Link> : <Link href="/auth/sign-in" onClick={()=>setOpen(false)}>Log in</Link>)}</nav>}</header>;
+  </div>{open && <nav className="site-mobile-nav" id="public-mobile-navigation" aria-label="Mobile navigation">{nav.map(item=><Link key={item.href} href={item.href} aria-current={active === item.href ? "page" : undefined} onClick={()=>setOpen(false)}>{item.label}</Link>)}{authChecked && (signedIn ? <><Link href="/app" onClick={()=>setOpen(false)}>Open workspace</Link><button type="button" onClick={async()=>{setOpen(false);await signOut();}} className="text-left">Log out</button></> : <Link href="/auth/sign-in" onClick={()=>setOpen(false)}>Log in</Link>)}</nav>}</header>;
 }
 
 export function SiteFooter() {

@@ -80,3 +80,45 @@ export async function getPlanSummary(db: Firestore, uid: string) {
   const ownedIds = await getOwnedWorkspaceIds(db, uid);
   return { plan, limits, ownedWorkspaceCount: ownedIds.length, accessibleWorkspaceIds: ownedIds.slice(0, limits.workspaces), lockedWorkspaceIds: ownedIds.slice(limits.workspaces) };
 }
+
+
+export function currentUsagePeriod(now = new Date()) {
+  return now.toISOString().slice(0, 7);
+}
+
+/** Reserve one AI credit atomically against the subscribing workspace owner's shared monthly allowance. */
+export async function reserveAccountAiCredit(db: Firestore, ownerId: string) {
+  if (await isPostMaxOwner(ownerId)) return { allowed: true, used: 0, limit: Number.MAX_SAFE_INTEGER, plan: "business" as PlanId };
+  const plan = await getEffectivePlan(db, ownerId);
+  const limit = PLAN_LIMITS[plan].aiCredits;
+  const period = currentUsagePeriod();
+  const usageRef = db.collection("users").doc(ownerId).collection("monthlyUsage").doc(period);
+  return db.runTransaction(async transaction => {
+    const snapshot = await transaction.get(usageRef);
+    const used = Number(snapshot.data()?.aiCredits) || 0;
+    if (used >= limit) return { allowed: false, used, limit, plan };
+    transaction.set(usageRef, { period, aiCredits: used + 1, updatedAt: new Date() }, { merge: true });
+    return { allowed: true, used: used + 1, limit, plan };
+  });
+}
+
+/** Total media bytes across every workspace owned by the subscribing account. */
+export async function getAccountStorageUsage(db: Firestore, ownerId: string) {
+  const workspaceIds = await getOwnedWorkspaceIds(db, ownerId);
+  let usedBytes = 0;
+  for (const workspaceId of workspaceIds) {
+    const members = await db.collection("workspaces").doc(workspaceId).collection("members")
+      .where("status", "==", "active").get();
+    const memberIds = new Set(members.docs.map(doc => doc.id));
+    memberIds.add(ownerId);
+    for (const memberId of memberIds) {
+      const assets = await db.collection("users").doc(memberId).collection("media").get();
+      for (const asset of assets.docs) {
+        const item = asset.data() || {};
+        const assetWorkspaceId = typeof item.workspaceId === "string" ? item.workspaceId : memberId;
+        if (assetWorkspaceId === workspaceId) usedBytes += Number(item.bytes) || 0;
+      }
+    }
+  }
+  return { usedBytes, workspaceIds };
+}

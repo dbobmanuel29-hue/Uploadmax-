@@ -5,6 +5,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const allowed = ["home","about","features","pricing","help","faq","privacy","terms","cookies","status"] as const;
 const fields = ["eyebrow","title","description","seoTitle","seoDescription"] as const;
+const isCustomSlug = (slug:string) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && slug.length <= 48 && !(allowed as readonly string[]).includes(slug);
 type EditableSection = { id:string; type:"text"|"feature"|"image"|"cta"; title:string; body:string; imageUrl:string; buttonLabel:string; buttonUrl:string };
 
 export async function GET() {
@@ -13,11 +14,12 @@ export async function GET() {
     const snapshot = await getAdminDb().collection("sitePages").get();
     const pages: Record<string, Record<string, unknown>> = {};
     for (const doc of snapshot.docs) {
-      if (!(allowed as readonly string[]).includes(doc.id)) continue;
+      if (!(allowed as readonly string[]).includes(doc.id) && !isCustomSlug(doc.id)) continue;
       const data = doc.data();
       pages[doc.id] = {};
       for (const field of fields) if (typeof data[field] === "string") pages[doc.id][field] = data[field] as string;
       if (Array.isArray(data.sections)) pages[doc.id].sections = data.sections;
+      if (data.isCustom === true) pages[doc.id].isCustom = true;
     }
     return Response.json({ pages }, { headers: { "Cache-Control": "no-store" } });
   } catch { return Response.json({ pages: {} }); }
@@ -29,7 +31,8 @@ export async function PATCH(request: Request) {
     const admin = await requirePlatformAdmin(request);
     const body = await request.json();
     const slug = typeof body.slug === "string" ? body.slug : "";
-    if (!(allowed as readonly string[]).includes(slug)) return Response.json({ error: "Choose a supported public page." }, { status: 400 });
+    if (!(allowed as readonly string[]).includes(slug) && !isCustomSlug(slug)) return Response.json({ error: "Choose a supported page slug." }, { status: 400 });
+    if (isCustomSlug(slug)) { const existing = await getAdminDb().collection("sitePages").doc(slug).get(); if (!existing.exists || existing.data()?.isCustom !== true) return Response.json({ error: "Create this custom page before editing it." }, { status: 404 }); }
     const updates: Record<string,unknown> = {};
     for (const field of fields) {
       if (body[field] === undefined) continue;
@@ -57,5 +60,38 @@ export async function PATCH(request: Request) {
     await getAdminDb().collection("sitePages").doc(slug).set(updates,{merge:true});
     await writeAdminAudit(admin.uid,"website.page.updated","sitePages",slug,{fields:Object.keys(updates).filter(k=>k!=="updatedAt"&&k!=="updatedBy")});
     return Response.json({ok:true});
+  } catch(error) { return adminError(error); }
+}
+
+export async function POST(request: Request) {
+  if (!isFirebaseAdminConfigured()) return Response.json({ error: "Admin services are not configured." }, { status: 503 });
+  try {
+    const admin = await requirePlatformAdmin(request);
+    const body = await request.json();
+    const slug = typeof body.slug === "string" ? body.slug.trim().toLowerCase() : "";
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    if (!isCustomSlug(slug)) return Response.json({ error: "Use a unique URL slug with lowercase letters, numbers and hyphens." }, { status: 400 });
+    if (!title || title.length > 180) return Response.json({ error: "Enter a page title up to 180 characters." }, { status: 400 });
+    const ref = getAdminDb().collection("sitePages").doc(slug);
+    if ((await ref.get()).exists) return Response.json({ error: "A page with that URL already exists." }, { status: 409 });
+    await ref.set({ isCustom:true, title, eyebrow:"", description:"", seoTitle:title, seoDescription:"", sections:[], createdAt:new Date(), updatedAt:new Date(), updatedBy:admin.uid });
+    await writeAdminAudit(admin.uid,"website.page.created","sitePages",slug,{title});
+    return Response.json({ ok:true, slug });
+  } catch(error) { return adminError(error); }
+}
+
+export async function DELETE(request: Request) {
+  if (!isFirebaseAdminConfigured()) return Response.json({ error: "Admin services are not configured." }, { status: 503 });
+  try {
+    const admin = await requirePlatformAdmin(request);
+    const body = await request.json();
+    const slug = typeof body.slug === "string" ? body.slug : "";
+    if (!isCustomSlug(slug)) return Response.json({ error: "Only custom pages can be deleted." }, { status: 400 });
+    const ref = getAdminDb().collection("sitePages").doc(slug);
+    const snapshot = await ref.get();
+    if (!snapshot.exists || snapshot.data()?.isCustom !== true) return Response.json({ error: "Custom page not found." }, { status: 404 });
+    await ref.delete();
+    await writeAdminAudit(admin.uid,"website.page.deleted","sitePages",slug,{});
+    return Response.json({ ok:true });
   } catch(error) { return adminError(error); }
 }

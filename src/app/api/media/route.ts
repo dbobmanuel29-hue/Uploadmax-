@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminDb, isFirebaseAdminConfigured, verifyRequestUser } from "@/lib/firebase/admin";
-import { getWorkspaceEntitlement } from "@/lib/firebase/plan-entitlements";
+import { getEffectivePlan, getWorkspaceEntitlement, PLAN_LIMITS } from "@/lib/firebase/plan-entitlements";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -89,6 +89,17 @@ export async function POST(request: Request) {
 
     const id = createHash("sha256").update(publicId).digest("hex");
     const ref = mediaCollection(user.uid).doc(id);
+    const entitlement = await getWorkspaceEntitlement(getAdminDb(), workspaceId);
+    const plan = await getEffectivePlan(getAdminDb(), entitlement.ownerId);
+    const workspaceMedia = await mediaCollection(user.uid).get();
+    const usedBytes = workspaceMedia.docs.reduce((total, doc) => {
+      const item = doc.data() || {};
+      const itemWorkspaceId = typeof item.workspaceId === "string" ? item.workspaceId : user.uid;
+      return itemWorkspaceId === workspaceId && doc.id !== id ? total + (Number(item.bytes) || 0) : total;
+    }, 0);
+    if (usedBytes + bytes > PLAN_LIMITS[plan].storageBytes) {
+      return Response.json({ error: "Your " + plan + " plan storage limit has been reached. Upgrade your plan or remove unused media.", code: "STORAGE_LIMIT_REACHED", plan, limitBytes: PLAN_LIMITS[plan].storageBytes, usedBytes }, { status: 413, headers: { "Cache-Control": "no-store" } });
+    }
     const existing = await ref.get();
     const data = {
       name,

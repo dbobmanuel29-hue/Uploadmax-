@@ -1,0 +1,38 @@
+import { getAdminAuth, getAdminDb, isFirebaseAdminConfigured, isPostMaxOwner } from "@/lib/firebase/admin";
+import { adminError, requirePlatformAdmin, writeAdminAudit } from "@/lib/firebase/admin-guard";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function PATCH(request: Request, context: { params: Promise<{ uid: string }> }) {
+  if (!isFirebaseAdminConfigured()) return Response.json({ error: "Admin services are not configured." }, { status: 503 });
+  try {
+    const admin = await requirePlatformAdmin(request);
+    const { uid } = await context.params;
+    if (await isPostMaxOwner(uid)) return Response.json({ error: "The platform-owner account cannot be modified here." }, { status: 403 });
+    const body = await request.json();
+    if (typeof body.disabled !== "boolean") return Response.json({ error: "Provide disabled: true or false." }, { status: 400 });
+    await getAdminAuth().updateUser(uid, { disabled: body.disabled });
+    await writeAdminAudit(admin.uid, body.disabled ? "user.suspended" : "user.reactivated", "user", uid, { disabled: body.disabled });
+    return Response.json({ ok: true, disabled: body.disabled });
+  } catch (error) { return adminError(error); }
+}
+
+export async function DELETE(request: Request, context: { params: Promise<{ uid: string }> }) {
+  if (!isFirebaseAdminConfigured()) return Response.json({ error: "Admin services are not configured." }, { status: 503 });
+  try {
+    const admin = await requirePlatformAdmin(request);
+    const { uid } = await context.params;
+    if (uid === admin.uid || await isPostMaxOwner(uid)) return Response.json({ error: "The platform-owner account cannot be deleted." }, { status: 403 });
+    const db = getAdminDb();
+    const owned = await db.collection("workspaces").where("ownerId", "==", uid).limit(1).get();
+    const legacy = await db.collection("workspaces").doc(uid).get();
+    if (!owned.empty || legacy.exists) return Response.json({ error: "This user owns a workspace. Transfer ownership or delete the workspace first to avoid orphaning customer data." }, { status: 409 });
+    const userRef = db.collection("users").doc(uid);
+    await writeAdminAudit(admin.uid, "user.deleted", "user", uid, { note: "Firebase Auth account and user profile data deleted; workspace ownership was checked." });
+    await db.recursiveDelete(userRef);
+    await db.collection("publicReviews").doc(uid).delete();
+    await getAdminAuth().deleteUser(uid);
+    return Response.json({ ok: true });
+  } catch (error) { return adminError(error); }
+}

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import PublicPage from "@/components/public/PublicPages";
+import PublicPage, { CustomPublicPage } from "@/components/public/PublicPages";
+import { getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 
 const slugs = ["about", "features", "pricing", "help", "faq", "privacy", "terms", "cookies", "status"] as const;
 const seo: Record<(typeof slugs)[number], { title: string; description: string }> = {
@@ -14,15 +15,27 @@ const seo: Record<(typeof slugs)[number], { title: string; description: string }
   cookies: { title: "PostMax Cookie Policy", description: "Learn how PostMax may use cookies and browser storage for authentication, preferences and essential site functionality." },
   status: { title: "PostMax Service Status", description: "Find service availability information and future PostMax incident updates." },
 };
+export const dynamicParams = true;
+const isCustomSlug = (slug:string) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && slug.length <= 48 && !slugs.includes(slug as (typeof slugs)[number]);
 export function generateStaticParams() { return slugs.map(slug => ({ slug })); }
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  if (!slugs.some(item => item === slug)) return { title: "Page not found" };
-  const item = seo[slug as (typeof slugs)[number]];
-  return { title: item.title, description: item.description, alternates: { canonical: `/${slug}` }, openGraph: { title: item.title, description: item.description, type: "website" } };
+  if (!slugs.some(item => item === slug) && !isCustomSlug(slug)) return { title: "Page not found" };
+  let saved: Record<string,unknown> = {};
+  if (isFirebaseAdminConfigured()) {
+    try { const snap = await getAdminDb().collection("sitePages").doc(slug).get(); if (!snap.exists || (isCustomSlug(slug) && snap.data()?.isCustom !== true)) return { title:"Page not found" }; saved = snap.data() || {}; }
+    catch { saved = {}; }
+  } else if (isCustomSlug(slug)) return { title:"Page not found" };
+  const fallback = slugs.includes(slug as (typeof slugs)[number]) ? seo[slug as (typeof slugs)[number]] : {title: typeof saved.title === "string" ? saved.title : "PostMax",description: typeof saved.description === "string" ? saved.description : ""};
+  const title = typeof saved.seoTitle === "string" && saved.seoTitle.trim() ? saved.seoTitle : fallback.title;
+  const description = typeof saved.seoDescription === "string" && saved.seoDescription.trim() ? saved.seoDescription : fallback.description;
+  return { title, description, alternates: { canonical: `/${slug}` }, openGraph: { title, description, type: "website" } };
 }
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  if (!slugs.some(item => item === slug)) notFound();
-  return <PublicPage slug={slug as (typeof slugs)[number]} />;
+  if (slugs.some(item => item === slug)) return <PublicPage slug={slug as (typeof slugs)[number]} />;
+  if (!isCustomSlug(slug) || !isFirebaseAdminConfigured()) notFound();
+  const snap = await getAdminDb().collection("sitePages").doc(slug).get();
+  if (!snap.exists || snap.data()?.isCustom !== true) notFound();
+  return <CustomPublicPage slug={slug} />;
 }

@@ -44,6 +44,18 @@ function PageHero({slug,content}:{slug:Slug;content?:{eyebrow?:string;title?:str
   return <section className="public-page-hero"><div className="site-container"><Reveal><div className="eyebrow">{content?.eyebrow || info.eyebrow}</div><h1>{content?.title || info.title}</h1><p>{content?.description || info.description}</p></Reveal></div></section>;
 }
 
+type EditableSection = {id:string;type:"text"|"feature"|"image"|"cta";title:string;body:string;imageUrl:string;buttonLabel:string;buttonUrl:string};
+function EditableSections({sections}:{sections:EditableSection[]}) {
+ if (!sections.length) return null;
+ return <section className="site-container space-y-5 pb-20">{sections.map(section=><article key={section.id} className="overflow-hidden rounded-[18px] border border-border bg-white p-6 shadow-sm sm:p-9">
+  {section.type==="image"&&section.imageUrl&&<img src={section.imageUrl} alt={section.title||"Page image"} loading="lazy" className="mb-6 max-h-[420px] w-full rounded-xl object-cover"/>}
+  {section.type==="feature"&&<div className="mb-3 text-[10px] font-extrabold uppercase tracking-[.16em] text-brand">POSTMAX FEATURE</div>}
+  <h2 className="font-display text-[22px] font-extrabold tracking-tight text-heading sm:text-[28px]">{section.title}</h2>
+  <p className="mt-3 max-w-[850px] whitespace-pre-line text-[13px] leading-[1.9] text-muted">{section.body}</p>
+  {section.type==="cta"&&section.buttonLabel&&section.buttonUrl&&<a href={section.buttonUrl} className="btn btn-primary mt-5 inline-flex">{section.buttonLabel}<ArrowRight size={14}/></a>}
+ </article>)}</section>;
+}
+
 function About() {
   return <section className="site-container space-y-14 pb-24">
     <div className="grid gap-5 md:grid-cols-[1.1fr_.9fr]"><img className="h-[390px] w-full rounded-[16px] object-cover" src="https://images.unsplash.com/photo-1524758631624-e2822e304c36?auto=format&fit=crop&w=1200&q=78" alt="Creative workspace"/><div className="flex flex-col justify-between rounded-[16px] bg-[#e9f1e6] p-8 text-[#1a4335] sm:p-12"><span className="text-[11px] font-bold tracking-[.14em]">WHAT WE BELIEVE</span><h2 className="font-display text-[29px] font-extrabold leading-[1.25] tracking-[-.05em] sm:text-[37px]">The best ideas deserve room to grow.</h2><p className="text-[13px] leading-[1.8]">Social moves fast. Good work takes thought. PostMax is being developed around a more considered way to plan, create and learn.</p></div></div>
@@ -137,7 +149,7 @@ function Status() {
 }
 
 export default function PublicPage({slug}:{slug:Slug}) {
-  const [pageContent,setPageContent]=useState<{eyebrow?:string;title?:string;description?:string}>({});
+  const [pageContent,setPageContent]=useState<{eyebrow?:string;title?:string;description?:string;sections?:EditableSection[]}>({});
   useEffect(()=>{fetch("/api/site-pages",{cache:"no-store"}).then(r=>r.json()).then(data=>setPageContent(data.pages?.[slug]||{})).catch(()=>undefined);},[slug]);
-  return <div className="marketing"><SiteHeader active={`/${slug}`}/><main id="main-content" tabIndex={-1}><PageHero slug={slug} content={pageContent}/>{slug==="about"&&<About/>}{slug==="features"&&<Features/>}{slug==="pricing"&&<Pricing/>}{slug==="help"&&<Help/>}{slug==="faq"&&<FAQ/>}{(slug==="privacy"||slug==="terms"||slug==="cookies")&&<Legal slug={slug} />}{slug==="status"&&<Status/>}<PublicSupplement slug={slug}/></main><SiteFooter/></div>;
+  return <div className="marketing"><SiteHeader active={`/${slug}`}/><main id="main-content" tabIndex={-1}><PageHero slug={slug} content={pageContent}/>{slug==="about"&&<About/>}{slug==="features"&&<Features/>}{slug==="pricing"&&<Pricing/>}{slug==="help"&&<Help/>}{slug==="faq"&&<FAQ/>}{(slug==="privacy"||slug==="terms"||slug==="cookies")&&<Legal slug={slug} />}{slug==="status"&&<Status/>}<EditableSections sections={pageContent.sections||[]}/><PublicSupplement slug={slug}/></main><SiteFooter/></div>;
 }

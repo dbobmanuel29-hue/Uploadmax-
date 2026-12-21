@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, CheckCircle2, CloudUpload, MessageCircle, ShieldCheck, Sparkles, UsersRound, BarChart3 } from "lucide-react";
 import { CommunityReviewsSection } from "./ReviewSection";
@@ -27,17 +28,19 @@ function PlatformMark({ name }: { name: PlatformName }) {
 }
 
 export default function HomePage() {
+  const [siteContent, setSiteContent] = useState<Record<string, string>>({});
+  useEffect(() => { fetch("/api/site-content", { cache: "no-store" }).then(response => response.json()).then(data => setSiteContent(data.content || {})).catch(() => undefined); }, []);
   return <div className="marketing">
     <SiteHeader active="/" />
     <main id="main-content" tabIndex={-1}>
       <section className="landing-hero">
         <div className="site-container landing-hero-inner">
           <div className="hero-copy">
-            <div className="eyebrow">YOUR SOCIAL WORKSPACE</div>
-            <h1>Make every post a <em>better move.</em></h1>
-            <p>Plan content, organize original media and manage your social workflow from one thoughtful workspace.</p>
+            <div className="eyebrow">{siteContent.heroEyebrow || "YOUR SOCIAL WORKSPACE"}</div>
+            <h1>Make every post a <em>{siteContent.heroTitle || "better move."}</em></h1>
+            <p>{siteContent.heroDescription || "Plan content, organize original media and manage your social workflow from one thoughtful workspace."}</p>
             <div className="hero-cta">
-              <PublicAccountLink className="btn btn-primary btn-lg">Create your account <ArrowRight size={16}/></PublicAccountLink>
+              <PublicAccountLink className="btn btn-primary btn-lg">{siteContent.ctaLabel || "Create your account"} <ArrowRight size={16}/></PublicAccountLink>
               <Link href="/features" className="btn btn-outline btn-lg">Explore features</Link>
             </div>
             <div className="hero-proof"><span className="grid h-8 w-8 place-items-center rounded-full bg-[var(--soft)] text-brand"><ShieldCheck size={17}/></span><span>Built for creators, businesses, agencies and social media managers.</span></div>
@@ -56,7 +59,7 @@ export default function HomePage() {
       <section className="marketing-section bg-[var(--surface-alt)]"><div className="site-container split-section"><div><div className="eyebrow">HOW POSTMAX WORKS</div><h2 className="marketing-title sm">A simpler rhythm for your social work.</h2><div className="workflow-list"><div className="workflow-row"><div className="workflow-num">01.</div><h3>Set up your workspace</h3><p>Create your account, name your workspace and choose the channels you use.</p></div><div className="workflow-row"><div className="workflow-num">02.</div><h3>Prepare your content</h3><p>Write posts, select your media and organize your publishing plan.</p></div><div className="workflow-row"><div className="workflow-num">03.</div><h3>Connect and manage</h3><p>Connect supported social accounts as integrations become available, then manage your workflow in one place.</p></div></div><PublicAccountLink className="btn btn-primary mt-7">Get started <ArrowRight size={15}/></PublicAccountLink></div><div className="split-visual"><img className="split-arch first" src="https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1200&q=78" alt="Content creator at work"/><img className="split-arch second" src="https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1200&q=78" alt="Creative team planning"/></div></div></section>
       <section className="marketing-section"><div className="site-container split-section"><div><div className="eyebrow">ORIGINAL MEDIA FIRST</div><h2 className="marketing-title sm">Your original files stay yours.</h2><p className="marketing-muted mt-5 text-[14px]">PostMax is being built to preserve uploaded source files without automatic compression or quality reduction. Any optional converted copy should remain separate from your original.</p><div className="mt-6 grid gap-3 text-[12px]"><div className="flex items-center gap-3"><CloudUpload size={17} className="text-brand"/> Keep source files unchanged</div><div className="flex items-center gap-3"><ShieldCheck size={17} className="text-brand"/> Protect original media</div><div className="flex items-center gap-3"><Sparkles size={17} className="text-brand"/> Choose when to prepare another version</div></div></div><div className="overflow-hidden rounded-[15px]"><img src="https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=1200&q=78" alt="Creative media workstation" className="h-[390px] w-full object-cover"/></div></div></section>
       <CommunityReviewsSection />
-      <section className="marketing-section"><div className="site-container"><div className="rounded-[18px] bg-[#153f39] px-7 py-14 text-center text-white sm:px-12 sm:py-20"><div className="eyebrow justify-center !text-[#b5d4bd]">YOUR NEXT CHAPTER STARTS HERE</div><h2 className="marketing-title !mx-auto !mt-4 !max-w-[650px] !text-white">Bring your social workflow together.</h2><p className="mx-auto mt-4 max-w-[500px] text-[13px] leading-relaxed text-[#d0e0d4]">Create your PostMax account and set up a workspace that fits the way you work.</p><PublicAccountLink className="btn btn-lg mt-7 bg-[#e8f0e5] !text-[#173e33]">Create your account <ArrowRight size={15}/></PublicAccountLink></div></div></section>
+      <section className="marketing-section"><div className="site-container"><div className="rounded-[18px] bg-[#153f39] px-7 py-14 text-center text-white sm:px-12 sm:py-20"><div className="eyebrow justify-center !text-[#b5d4bd]">YOUR NEXT CHAPTER STARTS HERE</div><h2 className="marketing-title !mx-auto !mt-4 !max-w-[650px] !text-white">{siteContent.bannerTitle || "Bring your social workflow together."}</h2><p className="mx-auto mt-4 max-w-[500px] text-[13px] leading-relaxed text-[#d0e0d4]">{siteContent.bannerDescription || "Create your PostMax account and set up a workspace that fits the way you work."}</p><PublicAccountLink className="btn btn-lg mt-7 bg-[#e8f0e5] !text-[#173e33]">Create your account <ArrowRight size={15}/></PublicAccountLink></div></div></section>
     </main>
     <SiteFooter/>
   </div>;

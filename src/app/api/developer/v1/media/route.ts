@@ -27,12 +27,16 @@ export async function GET(request: Request) {
       if (workspaceId !== workspace.id) return NextResponse.json({ error: "Media item not found in the active workspace." }, { status: 404, headers: { "Cache-Control": "no-store" } });
       return NextResponse.json({ item: serializeMedia(doc.id, data), workspace: { id: workspace.id, name: workspace.name } }, { headers: { "Cache-Control": "no-store" } });
     }
-    const ref = workspace.id === principal.uid ? collection : collection.where("workspaceId", "==", workspace.id);
-    const snapshot = await ref.limit(200).get();
-    const items = snapshot.docs.map(doc => serializeMedia(doc.id, doc.data()))
+    const snapshot = await collection.limit(500).get();
+    const workspaceDocs = snapshot.docs.filter(doc => {
+      const data = doc.data();
+      const assetWorkspaceId = typeof data.workspaceId === "string" ? data.workspaceId : principal.uid;
+      return assetWorkspaceId === workspace.id;
+    });
+    const items = workspaceDocs.map(doc => serializeMedia(doc.id, doc.data()))
       .filter(item => (!type || item.type === type) && (!query || item.name.toLowerCase().includes(query)))
       .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || ""))).slice(0, limit);
-    return NextResponse.json({ items, count: items.length, workspace: { id: workspace.id, name: workspace.name }, truncated: snapshot.size === 200 }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ items, count: items.length, workspace: { id: workspace.id, name: workspace.name }, truncated: snapshot.size === 500 }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to read media." }, { status: 403, headers: { "Cache-Control": "no-store" } });
   }

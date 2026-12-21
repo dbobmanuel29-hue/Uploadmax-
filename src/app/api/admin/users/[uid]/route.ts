@@ -34,6 +34,8 @@ export async function DELETE(request: Request, context: { params: Promise<{ uid:
     const { uid } = await context.params;
     if (uid === admin.uid || await isPostMaxOwner(uid)) return Response.json({ error: "The platform-owner account cannot be deleted." }, { status: 403 });
     const db = getAdminDb();
+    // Confirm the Auth account exists before removing any Firestore profile or membership data.
+    await getAdminAuth().getUser(uid);
     const owned = await db.collection("workspaces").where("ownerId", "==", uid).limit(1).get();
     const legacy = await db.collection("workspaces").doc(uid).get();
     let ownsLegacy = false;

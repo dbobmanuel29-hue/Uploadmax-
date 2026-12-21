@@ -57,7 +57,7 @@ paths:
           description: MCP server metadata
     post:
       summary: MCP JSON-RPC endpoint
-      description: "Supports initialize, ping, tools/list and tools/call. Tools: postmax_workspace_summary (workspace:read), postmax_list_media, postmax_search_media, postmax_get_media, postmax_list_media_groups (media:read). Results are restricted to the active workspace."
+      description: "Supports initialize, ping, tools/list and tools/call. Tools: postmax_workspace_summary (workspace:read), postmax_list_media, postmax_search_media, postmax_get_media and postmax_list_media_groups (media:read), postmax_update_media (media:write), postmax_delete_media (media:delete plus confirmation=DELETE). Results are restricted to the active workspace."
       responses:
         "200":
           description: JSON-RPC response

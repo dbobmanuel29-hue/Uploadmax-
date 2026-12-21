@@ -13,13 +13,6 @@ export async function POST(request: NextRequest) {
 
   try {
     const user = await verifyRequestUser(request);
-    const profile = await getAdminDb().collection("users").doc(user.uid).get();
-    const workspaceId = typeof profile.data()?.defaultWorkspaceId === "string" ? profile.data()!.defaultWorkspaceId : user.uid;
-    const workspace = await getAdminDb().collection("workspaces").doc(workspaceId).get();
-    if (!workspace.exists) return Response.json({ error: "Your active workspace could not be verified." }, { status: 403 });
-    const ownerId = typeof workspace.data()?.ownerId === "string" ? workspace.data()!.ownerId : workspaceId;
-    const credit = await reserveAccountAiCredit(getAdminDb(), ownerId);
-    if (!credit.allowed) return Response.json({ error: "Your account has used all " + credit.limit + " AI credits for this month on the " + credit.plan + " plan. Upgrade to continue.", code: "AI_CREDITS_EXHAUSTED", plan: credit.plan, used: credit.used, limit: credit.limit }, { status: 429, headers: { "Cache-Control": "no-store" } });
     const body = await request.json();
     const message = typeof body.message === "string" ? body.message.trim().slice(0, 4000) : "";
     const history: ChatMessage[] = Array.isArray(body.history)
@@ -38,6 +31,14 @@ export async function POST(request: NextRequest) {
     if (!apiKey) {
       return Response.json({ error: "AI assistance is not configured yet. Add GEMINI_API_KEY as a server-side Secret in Vercel, then redeploy." }, { status: 503 });
     }
+
+    const profile = await getAdminDb().collection("users").doc(user.uid).get();
+    const workspaceId = typeof profile.data()?.defaultWorkspaceId === "string" ? profile.data()!.defaultWorkspaceId : user.uid;
+    const workspace = await getAdminDb().collection("workspaces").doc(workspaceId).get();
+    if (!workspace.exists) return Response.json({ error: "Your active workspace could not be verified." }, { status: 403 });
+    const ownerId = typeof workspace.data()?.ownerId === "string" ? workspace.data()!.ownerId : workspaceId;
+    const credit = await reserveAccountAiCredit(getAdminDb(), ownerId);
+    if (!credit.allowed) return Response.json({ error: "Your account has used all " + credit.limit + " AI credits for this month on the " + credit.plan + " plan. Upgrade to continue.", code: "AI_CREDITS_EXHAUSTED", plan: credit.plan, used: credit.used, limit: credit.limit }, { status: 429, headers: { "Cache-Control": "no-store" } });
 
     const contents = [
       ...history,

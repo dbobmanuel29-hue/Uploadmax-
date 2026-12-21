@@ -24,7 +24,7 @@ const spec = {
     },
     "/mcp": {
       "get": { "summary": "MCP server information", "responses": { "200": { "description": "MCP server metadata" } } },
-      "post": { "summary": "MCP JSON-RPC endpoint", "description": "Supports initialize, ping, tools/list, and tools/call over JSON-RPC 2.0. Tools: postmax_workspace_summary (workspace:read), postmax_list_media, postmax_search_media, postmax_get_media, and postmax_list_media_groups (media:read). All media results are restricted to the authenticated user's active workspace.", "responses": { "200": { "description": "JSON-RPC response" } } }
+      "post": { "summary": "MCP JSON-RPC endpoint", "description": "Supports initialize, ping, tools/list, and tools/call over JSON-RPC 2.0. Tools: postmax_workspace_summary (workspace:read), postmax_list_media, postmax_search_media, postmax_get_media, and postmax_list_media_groups (media:read), postmax_update_media (media:write), and postmax_delete_media (media:delete plus confirmation=DELETE). All media actions are restricted to the authenticated user's active workspace.", "responses": { "200": { "description": "JSON-RPC response" } } }
     }
   }
 };

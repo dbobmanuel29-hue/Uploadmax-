@@ -57,7 +57,51 @@ paths:
           description: MCP server metadata
     post:
       summary: MCP JSON-RPC endpoint
-      description: >-\n        Supports initialize, ping, tools/list, and tools/call over JSON-RPC 2.0.\n        Tools include postmax_workspace_summary (workspace:read), postmax_list_media,\n        postmax_search_media, postmax_get_media, and postmax_list_media_groups (media:read).\n        Media results are restricted to the authenticated user's active workspace.
+      description: "Supports initialize, ping, tools/list and tools/call. Tools: postmax_workspace_summary (workspace:read), postmax_list_media, postmax_search_media, postmax_get_media, postmax_list_media_groups (media:read). Results are restricted to the active workspace."
+  /developer/v1/workspace:
+    get:
+      summary: Read active workspace summary
+      description: Requires workspace:read. Returns the active workspace name and sampled media count.
+      responses:
+        "200":
+          description: Workspace summary
+        "401":
+          description: Invalid or missing bearer token
+        "403":
+          description: Missing scope or workspace unavailable
+  /developer/v1/media:
+    get:
+      summary: List, search or retrieve media
+      description: Requires media:read. Results are restricted to the active workspace.
+      parameters:
+        - name: id
+          in: query
+          schema:
+            type: string
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [image, video]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        "200":
+          description: Media results
+        "401":
+          description: Invalid or missing bearer token
+        "403":
+          description: Missing media:read scope
       responses:
         "200":
           description: JSON-RPC response

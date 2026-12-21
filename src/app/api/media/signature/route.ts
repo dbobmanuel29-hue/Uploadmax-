@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
-import { isFirebaseAdminConfigured, verifyRequestUser } from "@/lib/firebase/admin";
+import { getAdminDb, isFirebaseAdminConfigured, verifyRequestUser } from "@/lib/firebase/admin";
+import { getEffectivePlan, getWorkspaceEntitlement, PLAN_LIMITS } from "@/lib/firebase/plan-entitlements";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,6 +17,19 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => ({}));
     const resourceType = body.resourceType === "video" ? "video" : body.resourceType === "image" ? "image" : "";
     if (!resourceType) return Response.json({ error: "Choose an image or video upload." }, { status: 400 });
+    const bytes = Number(body.bytes);
+    if (!Number.isFinite(bytes) || bytes <= 0) return Response.json({ error: "A valid file size is required." }, { status: 400 });
+    const db = getAdminDb();
+    const profile = await db.collection("users").doc(user.uid).get();
+    const workspaceId = typeof profile.data()?.defaultWorkspaceId === "string" ? profile.data()!.defaultWorkspaceId : user.uid;
+    const [workspace, member] = await Promise.all([db.collection("workspaces").doc(workspaceId).get(), db.collection("workspaces").doc(workspaceId).collection("members").doc(user.uid).get()]);
+    if (!workspace.exists || !member.exists || member.data()?.status !== "active") return Response.json({ error: "Your active workspace could not be verified." }, { status: 403 });
+    const entitlement = await getWorkspaceEntitlement(db, workspaceId);
+    if (!entitlement.allowed) return Response.json({ error: entitlement.reason, code: "WORKSPACE_LOCKED" }, { status: 403 });
+    const plan = await getEffectivePlan(db, entitlement.ownerId);
+    const media = await db.collection("users").doc(user.uid).collection("media").get();
+    const usedBytes = media.docs.reduce((total, doc) => { const item = doc.data() || {}; const itemWorkspaceId = typeof item.workspaceId === "string" ? item.workspaceId : user.uid; return itemWorkspaceId === workspaceId ? total + (Number(item.bytes) || 0) : total; }, 0);
+    if (usedBytes + bytes > PLAN_LIMITS[plan].storageBytes) return Response.json({ error: "Your " + plan + " plan storage limit has been reached. Upgrade your plan or remove unused media.", code: "STORAGE_LIMIT_REACHED", plan, limitBytes: PLAN_LIMITS[plan].storageBytes, usedBytes }, { status: 413, headers: { "Cache-Control": "no-store" } });
     const timestamp = Math.floor(Date.now() / 1000);
     const publicId = "postmax/" + user.uid + "/" + randomUUID();
     // Sign only upload parameters. No eager transformations are applied, so the

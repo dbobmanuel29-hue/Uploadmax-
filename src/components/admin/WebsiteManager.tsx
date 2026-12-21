@@ -4,7 +4,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import { getFirebaseAuth } from "@/lib/firebase/client";
 import { FileText, Save, RefreshCw, Plus, Trash2, ChevronUp, ChevronDown } from "lucide-react";
 
-const pages = [["about","About"],["features","Features"],["pricing","Pricing"],["help","Help centre"],["faq","FAQ"],["privacy","Privacy"],["terms","Terms"],["cookies","Cookies"],["status","Status"]] as const;
+const pages = [["home","Homepage"],["about","About"],["features","Features"],["pricing","Pricing"],["help","Help centre"],["faq","FAQ"],["privacy","Privacy"],["terms","Terms"],["cookies","Cookies"],["status","Status"]] as const;
 type PageSlug = typeof pages[number][0];
 type SectionType = "text"|"feature"|"image"|"cta";
 type Section = {id:string;type:SectionType;title:string;body:string;imageUrl:string;buttonLabel:string;buttonUrl:string};
@@ -15,7 +15,7 @@ const defaultDesign:Design={brand:"#153f37",brandHover:"#205549",background:"#f9
 const newSection=(type:SectionType):Section=>({id:"section-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),type,title:"New section",body:"Write your section content here.",imageUrl:"",buttonLabel:"",buttonUrl:""});
 
 export default function WebsiteManager(){
- const [token,setToken]=useState(""),[slug,setSlug]=useState<PageSlug>("about");
+ const [token,setToken]=useState(""),[slug,setSlug]=useState<PageSlug>("home");
  const [all,setAll]=useState<Record<string,Partial<Fields>>>({}),[fields,setFields]=useState<Fields>(empty);
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
  const [design,setDesign]=useState<Design>(defaultDesign),[designSaving,setDesignSaving]=useState(false);

@@ -9,7 +9,8 @@ import { Brand } from "@/components/ui";
 
 const nav = [{ label: "Home", href: "/" }, { label: "Features", href: "/features" }, { label: "Pricing", href: "/pricing" }, { label: "About", href: "/about" }, { label: "Help", href: "/help" }];
 
-type SiteDesign = { logoText?: string; footerText?: string; brand?: string; brandHover?: string; background?: string; surface?: string; text?: string; muted?: string };
+type SiteLink = { label:string; href:string; group?:string };
+type SiteDesign = { logoText?: string; footerText?: string; brand?: string; brandHover?: string; background?: string; surface?: string; text?: string; muted?: string; navLinks?:SiteLink[]; footerLinks?:SiteLink[] };
 
 function useSiteDesign() {
   const [design, setDesign] = useState<SiteDesign>({ logoText: "POSTMAX", footerText: "A better way to bring your social presence together. Made for the ideas worth sharing." });
@@ -75,11 +76,13 @@ export function SiteHeader({ active }: { active?: string }) {
       setAuthChecked(true);
     }
   }, []);
+  const navLinks = design.navLinks?.length ? design.navLinks : nav;
+  const renderNavLink = (item: SiteLink, mobile = false) => item.href.startsWith("/") ? <Link key={item.href+item.label} href={item.href} aria-current={active === item.href ? "page" : undefined} onClick={mobile ? ()=>setOpen(false) : undefined} className={!mobile && active === item.href ? "active" : ""}>{item.label}</Link> : <a key={item.href+item.label} href={item.href} target="_blank" rel="noreferrer">{item.label}</a>;
   return <header className="site-header"><div className="site-container site-header-inner">
     <Brand label={design.logoText || "POSTMAX"}/>
-    <a className="skip-to-content" href="#main-content">Skip to content</a><nav className="site-nav" aria-label="Main navigation">{nav.map(item => <Link key={item.href} href={item.href} aria-current={active === item.href ? "page" : undefined} className={active === item.href ? "active" : ""}>{item.label}</Link>)}</nav>
+    <a className="skip-to-content" href="#main-content">Skip to content</a><nav className="site-nav" aria-label="Main navigation">{navLinks.map(item => renderNavLink(item))}</nav>
     <div className="site-header-actions">{authChecked && (signedIn ? <><Link href="/app" className="btn btn-primary !rounded-full !px-5">Open workspace <ArrowRight size={14}/></Link><button type="button" onClick={signOut} className="desktop-only text-[12px] font-bold text-heading hover:opacity-70">Log out</button></> : <><Link href="/auth/sign-in" className="desktop-only text-[12px] font-bold text-heading hover:opacity-70">Log in</Link><Link href="/auth/sign-up" className="btn btn-primary !rounded-full !px-5">Get started <ArrowRight size={14}/></Link></>)}<button type="button" className="icon-btn !hidden max-[850px]:!inline-flex" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="public-mobile-navigation" onClick={() => setOpen(!open)}>{open ? <X size={19}/> : <Menu size={19}/>}</button></div>
-  </div>{open && <nav className="site-mobile-nav" id="public-mobile-navigation" aria-label="Mobile navigation">{nav.map(item=><Link key={item.href} href={item.href} aria-current={active === item.href ? "page" : undefined} onClick={()=>setOpen(false)}>{item.label}</Link>)}{authChecked && (signedIn ? <><Link href="/app" onClick={()=>setOpen(false)}>Open workspace</Link><button type="button" onClick={async()=>{setOpen(false);await signOut();}} className="text-left">Log out</button></> : <Link href="/auth/sign-in" onClick={()=>setOpen(false)}>Log in</Link>)}</nav>}</header>;
+  </div>{open && <nav className="site-mobile-nav" id="public-mobile-navigation" aria-label="Mobile navigation">{navLinks.map(item=>renderNavLink(item,true))}{authChecked && (signedIn ? <><Link href="/app" onClick={()=>setOpen(false)}>Open workspace</Link><button type="button" onClick={async()=>{setOpen(false);await signOut();}} className="text-left">Log out</button></> : <Link href="/auth/sign-in" onClick={()=>setOpen(false)}>Log in</Link>)}</nav>}</header>;
 }
 
 export function SiteFooter() {
@@ -89,9 +92,7 @@ export function SiteFooter() {
   return <footer className="site-footer"><div className="site-container">
     <div className="footer-grid">
       <div><Brand label={brandLabel}/><p className="mt-5 max-w-[270px] text-[12px] leading-[1.8] text-[#b4cec2]">{footerText}</p><PublicAccountLink className="mt-6 inline-flex items-center gap-2 text-[12px] font-bold text-white">Create your account <ArrowRight size={14}/></PublicAccountLink></div>
-      <div><h4>Product</h4><Link href="/features">Features</Link><Link href="/pricing">Pricing</Link><Link href="/status">Status</Link></div>
-      <div><h4>Company</h4><Link href="/about">About {brandLabel}</Link><Link href="/help">Help centre</Link><Link href="/faq">FAQ</Link></div>
-      <div><h4>Legal</h4><Link href="/privacy">Privacy policy</Link><Link href="/terms">Terms of service</Link><Link href="/cookies">Cookie policy</Link></div>
+      {["Product","Company","Legal","More"].map(group => { const fallback:SiteLink[]=[{group:"Product",label:"Features",href:"/features"},{group:"Product",label:"Pricing",href:"/pricing"},{group:"Product",label:"Status",href:"/status"},{group:"Company",label:"About",href:"/about"},{group:"Company",label:"Help centre",href:"/help"},{group:"Company",label:"FAQ",href:"/faq"},{group:"Legal",label:"Privacy policy",href:"/privacy"},{group:"Legal",label:"Terms of service",href:"/terms"},{group:"Legal",label:"Cookie policy",href:"/cookies"}]; const links=(design.footerLinks?.length?design.footerLinks:fallback).filter(item=>item.group===group); return links.length?<div key={group}><h4>{group}</h4>{links.map(item=>item.href.startsWith("/")?<Link key={item.href+item.label} href={item.href}>{item.label==="About"?`About ${brandLabel}`:item.label}</Link>:<a key={item.href+item.label} href={item.href} target="_blank" rel="noreferrer">{item.label}</a>)}</div>:null; })}
     </div><div className="footer-bottom"><span>© {new Date().getFullYear()} {brandLabel}. Crafted for what&apos;s next.</span><span>Built for your social workflow.</span><span className="flex gap-4"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/cookies">Cookies</Link></span></div>
   </div></footer>;
 }

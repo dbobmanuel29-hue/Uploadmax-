@@ -20,15 +20,21 @@ export async function GET(request: Request, context: { params: Promise<{ uid: st
     if (legacy.exists) {
       const ownerId = legacy.data()?.ownerId;
       const legacyMember = await legacy.ref.collection("members").doc(uid).get();
-      if (ownerId === uid || (!ownerId && legacyMember.data()?.role === "owner")) refs.set(legacy.id, legacy);
+      if (ownerId === uid || (!ownerId && legacyMember.exists && legacyMember.data()?.status === "active" && legacyMember.data()?.role === "owner")) refs.set(legacy.id, legacy);
     }
     const workspaces = await Promise.all([...refs.values()].map(async workspace => {
       const members = await workspace.ref.collection("members").where("status", "==", "active").get();
-      const eligibleMembers = await Promise.all(members.docs.filter(member => member.id !== uid && member.data()?.role !== "owner").map(async member => {
-        const profile = await db.collection("users").doc(member.id).get();
-        const data = profile.data() || {};
-        return { uid: member.id, displayName: typeof data.displayName === "string" ? data.displayName : "", email: typeof data.email === "string" ? data.email : "", role: member.data()?.role || "viewer" };
-      }));
+      const eligibleMembers = (await Promise.all(members.docs.filter(member => member.id !== uid && member.data()?.role !== "owner").map(async member => {
+        try {
+          const [profile, authUser] = await Promise.all([
+            db.collection("users").doc(member.id).get(),
+            getAdminAuth().getUser(member.id),
+          ]);
+          if (authUser.disabled) return null;
+          const data = profile.data() || {};
+          return { uid: member.id, displayName: typeof data.displayName === "string" ? data.displayName : authUser.displayName || "", email: typeof data.email === "string" ? data.email : authUser.email || "", role: member.data()?.role || "viewer" };
+        } catch { return null; }
+      }))).filter((member): member is { uid: string; displayName: string; email: string; role: string } => member !== null);
       return { id: workspace.id, name: String(workspace.data()?.name || "Untitled workspace"), members: eligibleMembers };
     }));
     return Response.json({ workspaces }, { headers: { "Cache-Control": "no-store" } });

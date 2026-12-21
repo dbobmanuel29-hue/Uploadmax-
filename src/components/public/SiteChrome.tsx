@@ -31,6 +31,18 @@ export function PublicAccountLink({ className = "btn btn-primary", children, sig
 export function SiteHeader({ active }: { active?: string }) {
   const [open, setOpen] = useState(false);
   const signOut = async () => { await getFirebaseAuth().signOut(); window.location.href = "/auth/sign-in"; };
+  useEffect(() => {
+    let active = true;
+    fetch("/api/site-design",{cache:"no-store"}).then(response=>response.json()).then(data=>{
+      if(!active || !data.settings) return;
+      const root=document.documentElement;
+      const settings=data.settings as Record<string,string>;
+      const vars:Record<string,string>={brand:"--brand",brandHover:"--brand-hover",background:"--bg",surface:"--surface",text:"--text",muted:"--muted"};
+      for(const [key,name] of Object.entries(vars)) if(/^#[0-9a-fA-F]{6}$/.test(settings[key]||"")) root.style.setProperty(name,settings[key]);
+    }).catch(()=>{});
+    return ()=>{active=false;};
+  },[]);
+
   const [signedIn, setSignedIn] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   useEffect(() => {
@@ -59,7 +71,7 @@ export function SiteHeader({ active }: { active?: string }) {
 export function SiteFooter() {
   return <footer className="site-footer"><div className="site-container">
     <div className="footer-grid">
-      <div><Brand/><p className="mt-5 max-w-[270px] text-[12px] leading-[1.8] text-[#b4cec2]">A better way to bring your social presence together. Made for the ideas worth sharing.</p><PublicAccountLink className="mt-6 inline-flex items-center gap-2 text-[12px] font-bold text-white">Create your account <ArrowRight size={14}/></PublicAccountLink></div>
+      <div><Brand/><p className="mt-5 max-w-[270px] text-[12px] leading-[1.8] text-[#b4cec2]">{footerText}</p><PublicAccountLink className="mt-6 inline-flex items-center gap-2 text-[12px] font-bold text-white">Create your account <ArrowRight size={14}/></PublicAccountLink></div>
       <div><h4>Product</h4><Link href="/features">Features</Link><Link href="/pricing">Pricing</Link><Link href="/status">Status</Link></div>
       <div><h4>Company</h4><Link href="/about">About PostMax</Link><Link href="/help">Help centre</Link><Link href="/faq">FAQ</Link></div>
       <div><h4>Legal</h4><Link href="/privacy">Privacy policy</Link><Link href="/terms">Terms of service</Link><Link href="/cookies">Cookie policy</Link></div>

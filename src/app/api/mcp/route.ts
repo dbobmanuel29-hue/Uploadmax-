@@ -206,10 +206,11 @@ export async function POST(request: Request) {
       const mediaRef = db.collection("users").doc(auth.uid).collection("media");
       const mediaQuery = workspace.id === auth.uid ? mediaRef : mediaRef.where("workspaceId", "==", workspace.id);
       const media = await mediaQuery.limit(200).get();
+      const resourceType = args.resourceType === "image" || args.resourceType === "video" ? args.resourceType : "";
       const items = media.docs.map(doc => {
         const data = doc.data();
         return { id: doc.id, name: data.name || data.originalFilename || "Untitled media", type: data.resourceType || data.type || "unknown", format: data.format || null, bytes: data.bytes || null, url: data.secureUrl || data.url || null, createdAt: data.createdAt?.toDate?.()?.toISOString?.() || null };
-      }).sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || ""))).slice(0, limit);
+      }).filter(item => !resourceType || item.type === resourceType).sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || ""))).slice(0, limit);
       await recordUsage(auth.uid, auth.appId, name, "success", Date.now() - startedAt);
       return rpc(id, { content: [{ type: "text", text: JSON.stringify(items) }], structuredContent: { items, workspace: workspace.name }, isError: false });
     }

@@ -30,3 +30,17 @@ export async function verifyRequestUser(request: Request) {
   if (!header?.startsWith("Bearer ")) throw new Error("Authentication required.");
   return getAdminAuth().verifyIdToken(header.slice(7));
 }
+
+/**
+ * Platform-owner access is bound to the verified Firebase Authentication
+ * account, never to a client-supplied email or editable profile field.
+ */
+export const POSTMAX_OWNER_EMAIL = "bobmanware@gmail.com";
+export async function isPostMaxOwner(uid: string) {
+  try {
+    const account = await getAdminAuth().getUser(uid);
+    return account.email?.toLowerCase() === POSTMAX_OWNER_EMAIL && account.emailVerified === true && account.disabled !== true;
+  } catch {
+    return false;
+  }
+}

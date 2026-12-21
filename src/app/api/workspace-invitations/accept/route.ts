@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { getAdminDb, isFirebaseAdminConfigured, verifyRequestUser } from "@/lib/firebase/admin";
 import { isWorkspaceRole } from "@/lib/firebase/workspaces";
+import { getWorkspaceEntitlement } from "@/lib/firebase/plan-entitlements";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,6 +35,18 @@ export async function POST(request: Request) {
     const workspaceId = tokenSnapshot.data()?.workspaceId;
     if (typeof workspaceId !== "string" || !workspaceId) return Response.json({ error: "The invitation is not linked to a workspace." }, { status: 400 });
     const workspaceRef = db.collection("workspaces").doc(workspaceId);
+    // Invitations do not grant a way around the workspace owner's plan.
+    // Check entitlement before creating membership records; all later workspace
+    // APIs independently enforce the same entitlement for existing members.
+    const entitlement = await getWorkspaceEntitlement(db, workspaceId);
+    if (!entitlement.allowed) {
+      return Response.json({
+        error: "This workspace is currently locked because its owner's subscription does not include it. Ask the workspace owner to upgrade or renew before accepting this invitation.",
+        code: "WORKSPACE_LOCKED",
+        plan: entitlement.plan,
+        limit: entitlement.limit,
+      }, { status: 403, headers: { "Cache-Control": "no-store" } });
+    }
     const inviteRef = workspaceRef.collection("invitations").doc(tokenHash);
     const memberRef = workspaceRef.collection("members").doc(user.uid);
     const profileRef = db.collection("users").doc(user.uid);

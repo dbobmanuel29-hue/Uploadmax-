@@ -35,7 +35,7 @@ export async function verifyRequestUser(request: Request) {
  * Platform-owner access is bound to the verified Firebase Authentication
  * account, never to a client-supplied email or editable profile field.
  */
-export const POSTMAX_OWNER_EMAIL = "bobmanware@gmail.com";
+export const POSTMAX_OWNER_EMAIL = "dbobmanuel29@gmail.com";
 export async function isPostMaxOwner(uid: string) {
   try {
     const account = await getAdminAuth().getUser(uid);

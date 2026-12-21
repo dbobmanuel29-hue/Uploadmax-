@@ -1,5 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { onAuthStateChanged } from "firebase/auth";
+import { getFirebaseAuth } from "@/lib/firebase/client";
 import { PageHeading } from "@/components/ui";
 
 const tiers = [
@@ -10,15 +13,26 @@ const tiers = [
 ];
 
 export function PlanComparison() {
+  const [currentPlan, setCurrentPlan] = useState("free");
+  const [loading, setLoading] = useState(true);
+  useEffect(() => onAuthStateChanged(getFirebaseAuth(), async user => {
+    if (!user) { setLoading(false); return; }
+    try {
+      const response = await fetch("/api/plan", { headers: { Authorization: "Bearer " + await user.getIdToken() }, cache: "no-store" });
+      const data = await response.json();
+      if (response.ok && typeof data.plan === "string") setCurrentPlan(data.plan);
+    } catch { /* Keep the safe Free fallback if the plan cannot be loaded. */ }
+    finally { setLoading(false); }
+  }), []);
   return <div>
     <PageHeading eyebrow="YOUR PLAN" title="Plans & subscription" description="PostMax packages cover your complete workflow, not just workspace count." />
     <div className="panel mt-5 flex flex-wrap items-center justify-between gap-3 p-4">
-      <div><p className="text-[10px] font-bold uppercase tracking-wide text-muted">Subscription status</p><p className="mt-1 text-[13px] font-extrabold">Free plan · payment setup pending</p></div>
+      <div><p className="text-[10px] font-bold uppercase tracking-wide text-muted">Subscription status</p><p className="mt-1 text-[13px] font-extrabold capitalize">{loading ? "Checking plan…" : currentPlan + " plan"}</p></div>
       <span className="rounded-full border border-border px-3 py-2 text-[10px] font-bold text-muted">Checkout not enabled</span>
     </div>
     <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
       {tiers.map(tier => <section key={tier.id} className="panel flex flex-col p-4">
-        <h2 className="text-[15px] font-extrabold">{tier.name}</h2>
+        <div className="flex items-center justify-between gap-2"><h2 className="text-[15px] font-extrabold">{tier.name}</h2>{currentPlan === tier.id && <span className="rounded-full bg-[var(--soft)] px-2 py-1 text-[9px] font-bold text-brand">Current</span>}</div>
         <p className="mt-1 min-h-8 text-[10px] leading-relaxed text-muted">{tier.extras}</p>
         <div className="mt-4 space-y-2 border-t border-border pt-4 text-[10px]">
           <p className="flex justify-between"><span className="text-muted">Workspaces</span><b>{tier.workspaces}</b></p>
@@ -31,7 +45,7 @@ export function PlanComparison() {
           <p className="flex justify-between"><span className="text-muted">Campaigns</span><b>{tier.campaigns}</b></p>
         </div>
         <p className="mt-4 border-t border-border pt-4 text-[10px] leading-relaxed text-muted">Package features: {tier.extras}</p>
-        <button type="button" disabled className="btn btn-outline mt-4 w-full opacity-60">{tier.id === "free" ? "Included" : "Upgrade coming soon"}</button>
+        <button type="button" disabled className="btn btn-outline mt-4 w-full opacity-60">{currentPlan === tier.id ? "Your current plan" : "Upgrade coming soon"}</button>
       </section>)}
     </div>
     <p className="mt-4 text-[10px] leading-relaxed text-muted">Workspace and team invitation limits are enforced by the backend. Storage, publishing, AI, social-channel and analytics allowances will be enforced as those services are connected to their real backend data. Prices, checkout, renewals and payment notifications are not enabled yet; this page will not charge you.</p>

@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!slugs.some(item => item === slug) && !isCustomSlug(slug)) return { title: "Page not found" };
   let saved: Record<string,unknown> = {};
   if (isFirebaseAdminConfigured()) {
-    try { const snap = await getAdminDb().collection("sitePages").doc(slug).get(); if (!snap.exists || (isCustomSlug(slug) && snap.data()?.isCustom !== true)) return { title:"Page not found" }; saved = snap.data() || {}; }
+    try { const snap = await getAdminDb().collection("sitePages").doc(slug).get(); if (isCustomSlug(slug) && (!snap.exists || snap.data()?.isCustom !== true)) return { title:"Page not found" }; saved = snap.data() || {}; }
     catch { saved = {}; }
   } else if (isCustomSlug(slug)) return { title:"Page not found" };
   const fallback = slugs.includes(slug as (typeof slugs)[number]) ? seo[slug as (typeof slugs)[number]] : {title: typeof saved.title === "string" ? saved.title : "PostMax",description: typeof saved.description === "string" ? saved.description : ""};

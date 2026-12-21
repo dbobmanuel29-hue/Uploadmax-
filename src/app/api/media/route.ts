@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminDb, isFirebaseAdminConfigured, isPostMaxOwner, verifyRequestUser } from "@/lib/firebase/admin";
-import { getEffectivePlan, getWorkspaceEntitlement, PLAN_LIMITS } from "@/lib/firebase/plan-entitlements";
+import { getAccountStorageUsage, getEffectivePlan, getWorkspaceEntitlement, PLAN_LIMITS } from "@/lib/firebase/plan-entitlements";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -91,12 +91,9 @@ export async function POST(request: Request) {
     const ref = mediaCollection(user.uid).doc(id);
     const entitlement = await getWorkspaceEntitlement(getAdminDb(), workspaceId);
     const plan = await getEffectivePlan(getAdminDb(), entitlement.ownerId);
-    const workspaceMedia = await mediaCollection(user.uid).get();
-    const usedBytes = workspaceMedia.docs.reduce((total, doc) => {
-      const item = doc.data() || {};
-      const itemWorkspaceId = typeof item.workspaceId === "string" ? item.workspaceId : user.uid;
-      return itemWorkspaceId === workspaceId && doc.id !== id ? total + (Number(item.bytes) || 0) : total;
-    }, 0);
+    const { usedBytes: accountUsedBytes } = await getAccountStorageUsage(getAdminDb(), entitlement.ownerId);
+    const existingAsset = await ref.get();
+    const usedBytes = Math.max(0, accountUsedBytes - (existingAsset.exists ? Number(existingAsset.data()?.bytes) || 0 : 0));
     if (!(await isPostMaxOwner(user.uid)) && usedBytes + bytes > PLAN_LIMITS[plan].storageBytes) {
       return Response.json({ error: "Your " + plan + " plan storage limit has been reached. Upgrade your plan or remove unused media.", code: "STORAGE_LIMIT_REACHED", plan, limitBytes: PLAN_LIMITS[plan].storageBytes, usedBytes }, { status: 413, headers: { "Cache-Control": "no-store" } });
     }

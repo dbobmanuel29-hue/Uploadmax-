@@ -170,9 +170,10 @@ export async function POST(request: Request) {
       if (!/^[a-f0-9]{64}$/.test(mediaId)) return fail(id, -32602, "A valid mediaId is required.");
       const updates: Record<string, string> = {};
       for (const field of ["name", "folder", "collection"] as const) {
-        if (args[field] !== undefined) {
-          if (typeof args[field] !== "string" || args[field].trim().length > (field === "name" ? 240 : 80)) return fail(id, -32602, field + " must be text and within the allowed length.");
-          updates[field] = args[field].trim() || (field === "folder" || field === "collection" ? "Unsorted" : "");
+        const value = args[field];
+        if (value !== undefined) {
+          if (typeof value !== "string" || value.trim().length > (field === "name" ? 240 : 80)) return fail(id, -32602, field + " must be text and within the allowed length.");
+          updates[field] = value.trim() || (field === "folder" || field === "collection" ? "Unsorted" : "");
           if (field === "name" && !updates[field]) return fail(id, -32602, "Media name cannot be empty.");
         }
       }

@@ -46,7 +46,7 @@ export async function PATCH(request: Request) {
         const values = ["id","title","body","imageUrl","buttonLabel","buttonUrl"];
         if (values.some(key => typeof section[key] !== "string") || String(section.id).length > 80 || String(section.title).length > 180 || String(section.body).length > 1200 || String(section.imageUrl).length > 1000 || String(section.buttonLabel).length > 80 || String(section.buttonUrl).length > 500) return Response.json({ error: "Section fields are invalid or too long." }, { status: 400 });
         if (section.imageUrl && !/^https:\\/\\//i.test(String(section.imageUrl))) return Response.json({ error: "Section images must use secure HTTPS URLs." }, { status: 400 });
-        if (section.buttonUrl && !/^(https:\\/\\/|\\/|mailto:)/i.test(String(section.buttonUrl))) return Response.json({ error: "Button links must be HTTPS, internal paths or mailto links." }, { status: 400 });
+        if (section.buttonUrl && !(String(section.buttonUrl).toLowerCase().startsWith("https://") || String(section.buttonUrl).startsWith("/") || String(section.buttonUrl).toLowerCase().startsWith("mailto:"))) return Response.json({ error: "Button links must be HTTPS, internal paths or mailto links." }, { status: 400 });
         sections.push({ id:String(section.id), type:section.type as EditableSection["type"], title:String(section.title), body:String(section.body), imageUrl:String(section.imageUrl), buttonLabel:String(section.buttonLabel), buttonUrl:String(section.buttonUrl) });
       }
       updates.sections = sections;

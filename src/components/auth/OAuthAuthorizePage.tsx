@@ -11,6 +11,8 @@ type ClientInfo = { clientId: string; name: string; scopes: string[]; redirectUr
 const descriptions: Record<string, string> = {
   "workspace:read": "View basic information about your PostMax workspace.",
   "media:read": "View items and details in your PostMax media library.",
+  "media:write": "Rename media and organize it into folders and collections.",
+  "media:delete": "Permanently delete selected media files from PostMax and Cloudinary.",
 };
 
 function ConsentContent() {

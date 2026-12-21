@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminDb, isFirebaseAdminConfigured, verifyRequestUser } from "@/lib/firebase/admin";
+import { getWorkspaceEntitlement } from "@/lib/firebase/plan-entitlements";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,6 +17,8 @@ async function getActiveWorkspaceId(uid: string) {
   if (!workspace.exists || !member.exists || member.data()?.status !== "active") {
     throw new Error("Your active workspace could not be verified. Please switch workspaces and try again.");
   }
+  const entitlement = await getWorkspaceEntitlement(db, workspaceId);
+  if (!entitlement.allowed) throw new Error(entitlement.reason || "This workspace is locked by its owner's subscription plan.");
   return workspaceId;
 }
 

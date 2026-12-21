@@ -49,6 +49,6 @@ export function PlanComparison() {
         <button type="button" disabled className="btn btn-outline mt-4 w-full opacity-60">{currentPlan === tier.id ? "Your current plan" : "Upgrade coming soon"}</button>
       </section>)}
     </div>
-    <p className="mt-4 text-[10px] leading-relaxed text-muted">{isAdmin ? "Your platform-owner account has unlimited access to every PostMax feature and is exempt from all package limits." : "Workspace and team invitation limits are enforced by the backend.} Storage, publishing, AI, social-channel and analytics allowances will be enforced as those services are connected to their real backend data. Prices, checkout, renewals and payment notifications are not enabled yet; this page will not charge you.</p>
+    <p className="mt-4 text-[10px] leading-relaxed text-muted">{isAdmin ? "Your platform-owner account has unlimited access to every PostMax feature and is exempt from all package limits." : "Workspace and team invitation limits are enforced by the backend. Storage, publishing, AI, social-channel and analytics allowances will be enforced as those services are connected to their real backend data. Prices, checkout, renewals and payment notifications are not enabled yet; this page will not charge you.</p>
   </div>;
 }

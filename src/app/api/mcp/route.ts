@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase/admin";
@@ -111,7 +111,7 @@ export async function POST(request: Request) {
       protocolVersion: "2025-03-26",
       capabilities: { tools: {} },
       serverInfo: { name: "PostMax", version: "1.0.0" },
-      instructions: "PostMax workspace and media tools. Only access the active workspace. Write tools require the matching media:write or media:delete scope. Permanent deletion requires the exact confirmation value DELETE.",
+      instructions: "PostMax workspace and media tools. Only access the active workspace. Upload preparation requires media:upload; metadata edits require media:write; deletion requires media:delete. Permanent deletion requires the exact confirmation value DELETE.",
     });
   }
   if (method === "notifications/initialized") return new NextResponse(null, { status: 202 });
@@ -127,6 +127,9 @@ export async function POST(request: Request) {
         { name: "postmax_search_media", description: "Search the active workspace media library by filename or media type.", inputSchema: { type: "object", properties: { query: { type: "string", maxLength: 100, description: "Filename or title search." }, resourceType: { type: "string", enum: ["image", "video"] }, limit: { type: "integer", minimum: 1, maximum: 50 } } } },
         { name: "postmax_get_media", description: "Get metadata for one media item by its PostMax media ID.", inputSchema: { type: "object", properties: { mediaId: { type: "string", minLength: 1, maxLength: 128 } }, required: ["mediaId"] } },
         { name: "postmax_list_media_groups", description: "List the folders and collections represented in the active workspace media library, with item counts.", inputSchema: { type: "object", properties: {} } },
+      ] : []),
+      ...(auth.scopes.includes("media:upload") ? [
+        { name: "postmax_prepare_media_upload", description: "Prepare a five-minute signed Cloudinary upload for an image or video in the active workspace. Requires media:upload; upload bytes directly to the returned Cloudinary URL.", inputSchema: { type: "object", properties: { resourceType: { type: "string", enum: ["image", "video"] } }, required: ["resourceType"], additionalProperties: false } },
       ] : []),
       ...(auth.scopes.includes("media:write") ? [
         { name: "postmax_update_media", description: "Update a media item's name, folder or collection in the active workspace. Requires media:write.", inputSchema: { type: "object", properties: { mediaId: { type: "string", pattern: "^[a-f0-9]{64}$" }, name: { type: "string", maxLength: 240 }, folder: { type: "string", maxLength: 80 }, collection: { type: "string", maxLength: 80 } }, required: ["mediaId"], additionalProperties: false } },
@@ -163,6 +166,23 @@ export async function POST(request: Request) {
         .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || ""))).slice(0, limit);
       await recordUsage(auth.uid, auth.appId, name, "success", Date.now() - startedAt);
       return rpc(id, { content: [{ type: "text", text: JSON.stringify(items) }], structuredContent: { items, workspace: workspace.name }, isError: false });
+    }
+    if (name === "postmax_prepare_media_upload") {
+      if (!auth.scopes.includes("media:upload")) { await recordUsage(auth.uid, auth.appId, name, "failed", Date.now() - startedAt, "Missing media:upload permission"); return fail(id, -32003, "This credential does not have media:upload permission."); }
+      const resourceType = args.resourceType === "image" || args.resourceType === "video" ? args.resourceType : "";
+      if (!resourceType) return fail(id, -32602, "resourceType must be image or video.");
+      const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+      const apiKey = process.env.CLOUDINARY_API_KEY;
+      const apiSecret = process.env.CLOUDINARY_API_SECRET;
+      if (!cloudName || !apiKey || !apiSecret) return fail(id, -32000, "Cloudinary server credentials are not configured.");
+      const workspace = await getWorkspaceContext(auth.uid);
+      const timestamp = Math.floor(Date.now() / 1000);
+      const params: Record<string, string> = { folder: `postmax/${auth.uid}/${workspace.id}`, public_id: randomUUID(), timestamp: String(timestamp) };
+      const toSign = Object.entries(params).sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => key + "=" + value).join("&");
+      const signature = createHash("sha1").update(toSign + apiSecret).digest("hex");
+      const payload = { cloudName, apiKey, resourceType, uploadUrl: `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/${resourceType}/upload`, params: { ...params, api_key: apiKey, signature }, expiresAt: new Date((timestamp + 300) * 1000).toISOString() };
+      await recordUsage(auth.uid, auth.appId, name, "success", Date.now() - startedAt);
+      return rpc(id, { content: [{ type: "text", text: JSON.stringify(payload) }], structuredContent: payload, isError: false });
     }
     if (name === "postmax_update_media") {
       if (!auth.scopes.includes("media:write")) { await recordUsage(auth.uid, auth.appId, name, "failed", Date.now() - startedAt, "Missing media:write permission"); return fail(id, -32003, "This API key does not have media:write permission."); }

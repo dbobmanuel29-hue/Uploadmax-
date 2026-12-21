@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { DocumentData } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { authenticateDeveloperRequest, enforceDeveloperRateLimit, getDeveloperWorkspace } from "@/lib/developer/public-api";
 
@@ -42,7 +43,7 @@ export async function GET(request: Request) {
   }
 }
 
-function serializeMedia(id: string, data: FirebaseFirestore.DocumentData) {
+function serializeMedia(id: string, data: DocumentData) {
   return {
     id,
     name: String(data.name || data.originalFilename || "Untitled media"),

@@ -14,21 +14,22 @@ const tiers = [
 
 export function PlanComparison() {
   const [currentPlan, setCurrentPlan] = useState("free");
+  const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   useEffect(() => onAuthStateChanged(getFirebaseAuth(), async user => {
     if (!user) { setLoading(false); return; }
     try {
       const response = await fetch("/api/plan", { headers: { Authorization: "Bearer " + await user.getIdToken() }, cache: "no-store" });
       const data = await response.json();
-      if (response.ok && typeof data.plan === "string") setCurrentPlan(data.plan);
+      if (response.ok && typeof data.plan === "string") { setCurrentPlan(data.plan); setIsAdmin(data.isAdmin === true); }
     } catch { /* Keep the safe Free fallback if the plan cannot be loaded. */ }
     finally { setLoading(false); }
   }), []);
   return <div>
     <PageHeading eyebrow="YOUR PLAN" title="Plans & subscription" description="PostMax packages cover your complete workflow, not just workspace count." />
     <div className="panel mt-5 flex flex-wrap items-center justify-between gap-3 p-4">
-      <div><p className="text-[10px] font-bold uppercase tracking-wide text-muted">Subscription status</p><p className="mt-1 text-[13px] font-extrabold capitalize">{loading ? "Checking plan…" : currentPlan + " plan"}</p></div>
-      <span className="rounded-full border border-border px-3 py-2 text-[10px] font-bold text-muted">Checkout not enabled</span>
+      <div><p className="text-[10px] font-bold uppercase tracking-wide text-muted">Subscription status</p><p className="mt-1 text-[13px] font-extrabold capitalize">{loading ? "Checking plan…" : isAdmin ? "Platform Admin · Unlimited access" : currentPlan + " plan"}</p></div>
+      <span className="rounded-full border border-border px-3 py-2 text-[10px] font-bold text-muted">{isAdmin ? "All features unlocked" : "Checkout not enabled"}</span>
     </div>
     <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
       {tiers.map(tier => <section key={tier.id} className="panel flex flex-col p-4">
@@ -48,6 +49,6 @@ export function PlanComparison() {
         <button type="button" disabled className="btn btn-outline mt-4 w-full opacity-60">{currentPlan === tier.id ? "Your current plan" : "Upgrade coming soon"}</button>
       </section>)}
     </div>
-    <p className="mt-4 text-[10px] leading-relaxed text-muted">Workspace and team invitation limits are enforced by the backend. Storage, publishing, AI, social-channel and analytics allowances will be enforced as those services are connected to their real backend data. Prices, checkout, renewals and payment notifications are not enabled yet; this page will not charge you.</p>
+    <p className="mt-4 text-[10px] leading-relaxed text-muted">{isAdmin ? "Your platform-owner account has unlimited access to every PostMax feature and is exempt from all package limits." : "Workspace and team invitation limits are enforced by the backend.} Storage, publishing, AI, social-channel and analytics allowances will be enforced as those services are connected to their real backend data. Prices, checkout, renewals and payment notifications are not enabled yet; this page will not charge you.</p>
   </div>;
 }

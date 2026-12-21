@@ -121,8 +121,15 @@ export async function POST(request: Request) {
   if (method === "tools/list") {
     await recordUsage(auth.uid, auth.appId, method, "success", Date.now() - startedAt);
     return rpc(id, { tools: [
-      { name: "postmax_list_media", description: "List the authenticated user's recent media library items.", inputSchema: { type: "object", properties: { limit: { type: "integer", minimum: 1, maximum: 50, description: "Maximum number of items (default 20)." } } } },
-      { name: "postmax_workspace_summary", description: "Get a small summary of the authenticated PostMax workspace.", inputSchema: { type: "object", properties: {} } },
+      ...(auth.scopes.includes("media:read") ? [
+        { name: "postmax_list_media", description: "List recent media in the active workspace. Returns basic metadata and asset URLs.", inputSchema: { type: "object", properties: { limit: { type: "integer", minimum: 1, maximum: 50, description: "Maximum number of items (default 20)." }, resourceType: { type: "string", enum: ["image", "video"], description: "Optional media type filter." } } } },
+        { name: "postmax_search_media", description: "Search the active workspace media library by filename or media type.", inputSchema: { type: "object", properties: { query: { type: "string", maxLength: 100, description: "Filename or title search." }, resourceType: { type: "string", enum: ["image", "video"] }, limit: { type: "integer", minimum: 1, maximum: 50 } } } },
+        { name: "postmax_get_media", description: "Get metadata for one media item by its PostMax media ID.", inputSchema: { type: "object", properties: { mediaId: { type: "string", minLength: 1, maxLength: 128 } }, required: ["mediaId"] } },
+        { name: "postmax_list_media_groups", description: "List the folders and collections represented in the active workspace media library, with item counts.", inputSchema: { type: "object", properties: {} } },
+      ] : []),
+      ...(auth.scopes.includes("workspace:read") ? [
+        { name: "postmax_workspace_summary", description: "Get a small summary of the authenticated PostMax workspace.", inputSchema: { type: "object", properties: {} } },
+      ] : []),
     ] });
   }
   if (method === "tools/call") {
@@ -130,6 +137,57 @@ export async function POST(request: Request) {
     const name = String(params.name || "");
     const args = (params.arguments || {}) as Record<string, unknown>;
     const db = getAdminDb();
+    if (name === "postmax_search_media") {
+      if (!auth.scopes.includes("media:read")) { await recordUsage(auth.uid, auth.appId, name, "failed", Date.now() - startedAt, "Missing media:read permission"); return fail(id, -32003, "This API key does not have media:read permission."); }
+      const queryText = typeof args.query === "string" ? args.query.trim().slice(0, 100).toLowerCase() : "";
+      const resourceType = args.resourceType === "image" || args.resourceType === "video" ? args.resourceType : "";
+      const requested = Number(args.limit || 20);
+      const limit = Number.isFinite(requested) ? Math.min(50, Math.max(1, Math.floor(requested))) : 20;
+      const workspace = await getWorkspaceContext(auth.uid);
+      const mediaRef = db.collection("users").doc(auth.uid).collection("media");
+      const mediaQuery = workspace.id === auth.uid ? mediaRef : mediaRef.where("workspaceId", "==", workspace.id);
+      const snapshot = await mediaQuery.limit(200).get();
+      const items = snapshot.docs.map(doc => {
+        const data = doc.data();
+        return { id: doc.id, name: data.name || data.originalFilename || "Untitled media", type: data.resourceType || data.type || "unknown", format: data.format || null, bytes: data.bytes || null, url: data.secureUrl || data.url || null, createdAt: data.createdAt?.toDate?.()?.toISOString?.() || null };
+      }).filter(item => (!resourceType || item.type === resourceType) && (!queryText || String(item.name).toLowerCase().includes(queryText)))
+        .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || ""))).slice(0, limit);
+      await recordUsage(auth.uid, auth.appId, name, "success", Date.now() - startedAt);
+      return rpc(id, { content: [{ type: "text", text: JSON.stringify(items) }], structuredContent: { items, workspace: workspace.name }, isError: false });
+    }
+    if (name === "postmax_get_media") {
+      if (!auth.scopes.includes("media:read")) { await recordUsage(auth.uid, auth.appId, name, "failed", Date.now() - startedAt, "Missing media:read permission"); return fail(id, -32003, "This API key does not have media:read permission."); }
+      const mediaId = typeof args.mediaId === "string" ? args.mediaId.trim() : "";
+      if (!mediaId || mediaId.length > 128) return fail(id, -32602, "A valid mediaId is required.");
+      const workspace = await getWorkspaceContext(auth.uid);
+      const snapshot = await db.collection("users").doc(auth.uid).collection("media").doc(mediaId).get();
+      if (!snapshot.exists) return fail(id, -32004, "Media item not found.");
+      const data = snapshot.data() || {};
+      const assetWorkspaceId = typeof data.workspaceId === "string" ? data.workspaceId : auth.uid;
+      if (assetWorkspaceId !== workspace.id) return fail(id, -32004, "Media item not found in the active workspace.");
+      const item = { id: snapshot.id, name: data.name || data.originalFilename || "Untitled media", type: data.resourceType || data.type || "unknown", format: data.format || null, mime: data.mime || null, bytes: data.bytes || null, width: data.width || null, height: data.height || null, duration: data.duration || null, folder: data.folder || "Unsorted", collection: data.collection || "Unsorted", url: data.secureUrl || data.url || null, createdAt: data.createdAt?.toDate?.()?.toISOString?.() || null, updatedAt: data.updatedAt?.toDate?.()?.toISOString?.() || null };
+      await recordUsage(auth.uid, auth.appId, name, "success", Date.now() - startedAt);
+      return rpc(id, { content: [{ type: "text", text: JSON.stringify(item) }], structuredContent: item, isError: false });
+    }
+    if (name === "postmax_list_media_groups") {
+      if (!auth.scopes.includes("media:read")) { await recordUsage(auth.uid, auth.appId, name, "failed", Date.now() - startedAt, "Missing media:read permission"); return fail(id, -32003, "This API key does not have media:read permission."); }
+      const workspace = await getWorkspaceContext(auth.uid);
+      const mediaRef = db.collection("users").doc(auth.uid).collection("media");
+      const mediaQuery = workspace.id === auth.uid ? mediaRef : mediaRef.where("workspaceId", "==", workspace.id);
+      const snapshot = await mediaQuery.limit(500).get();
+      const folders = new Map<string, number>();
+      const collections = new Map<string, number>();
+      for (const doc of snapshot.docs) {
+        const data = doc.data();
+        const folder = typeof data.folder === "string" && data.folder.trim() ? data.folder.trim() : "Unsorted";
+        const collection = typeof data.collection === "string" && data.collection.trim() ? data.collection.trim() : "Unsorted";
+        folders.set(folder, (folders.get(folder) || 0) + 1);
+        collections.set(collection, (collections.get(collection) || 0) + 1);
+      }
+      const result = { workspace: workspace.name, sampledMediaItems: snapshot.size, folders: [...folders].map(([name, count]) => ({ name, count })).sort((a,b) => a.name.localeCompare(b.name)), collections: [...collections].map(([name, count]) => ({ name, count })).sort((a,b) => a.name.localeCompare(b.name)), truncated: snapshot.size === 500 };
+      await recordUsage(auth.uid, auth.appId, name, "success", Date.now() - startedAt);
+      return rpc(id, { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result, isError: false });
+    }
     if (name === "postmax_workspace_summary") {
       if (!auth.scopes.includes("workspace:read")) { await recordUsage(auth.uid, auth.appId, name, "failed", Date.now() - startedAt, "Missing workspace:read permission"); return fail(id, -32003, "This API key does not have workspace:read permission."); }
       const workspace = await getWorkspaceContext(auth.uid);

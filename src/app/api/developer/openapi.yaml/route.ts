@@ -72,6 +72,29 @@ paths:
           description: Invalid or missing bearer token
         "403":
           description: Missing scope or workspace unavailable
+  /developer/v1/media/upload:
+    post:
+      summary: Prepare a signed media upload
+      description: Requires media:upload. Returns five-minute Cloudinary upload parameters scoped to the active workspace. Upload bytes directly to Cloudinary.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                resourceType:
+                  type: string
+                  enum: [image, video]
+              required: [resourceType]
+              additionalProperties: false
+      responses:
+        "200":
+          description: Short-lived signed upload parameters
+        "403":
+          description: Missing media:upload scope
+        "503":
+          description: Cloudinary is not configured
   /developer/v1/media:
     get:
       summary: List, search or retrieve media

@@ -93,13 +93,23 @@ export default function AppShell({ section }: { section: string }) {
         const workspaceResponse = await fetch("/api/workspaces", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
         if (!workspaceResponse.ok) throw new Error("Workspace list is temporarily unavailable.");
         const workspaceData = await workspaceResponse.json();
-        const available = (workspaceData.workspaces || []).filter((item: { status?: string }) => item.status === "active");
+        const allWorkspaces = workspaceData.workspaces || [];
+        const available = allWorkspaces.filter((item: { status?: string }) => item.status === "active");
         const selected = available.find((item: { id: string }) => item.id === profile.defaultWorkspaceId) || available[0];
         if (loadId !== authLoadRef.current) return;
-        setWorkspaceItems(available);
+        // Keep locked workspaces visible in the switcher so users understand plan restrictions.
+        setWorkspaceItems(allWorkspaces);
         if (selected) {
           setCurrentWorkspaceId(selected.id);
           setWorkspace(selected.name || "My workspace");
+          if (profile.defaultWorkspaceId !== selected.id) {
+            await fetch("/api/workspaces", {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+              body: JSON.stringify({ workspaceId: selected.id }),
+              cache: "no-store",
+            });
+          }
         } else {
           setWorkspace(profile.workspaceName || "My workspace");
         }

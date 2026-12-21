@@ -36,7 +36,16 @@ export async function DELETE(request: Request, context: { params: Promise<{ uid:
     const db = getAdminDb();
     const owned = await db.collection("workspaces").where("ownerId", "==", uid).limit(1).get();
     const legacy = await db.collection("workspaces").doc(uid).get();
-    if (!owned.empty || legacy.exists) return Response.json({ error: "This user owns a workspace. Transfer ownership or delete the workspace first to avoid orphaning customer data." }, { status: 409 });
+    let ownsLegacy = false;
+    if (legacy.exists) {
+      const legacyData = legacy.data() || {};
+      if (legacyData.ownerId === uid) ownsLegacy = true;
+      else if (!legacyData.ownerId) {
+        const legacyMember = await legacy.ref.collection("members").doc(uid).get();
+        ownsLegacy = legacyMember.exists && legacyMember.data()?.status === "active" && legacyMember.data()?.role === "owner";
+      }
+    }
+    if (!owned.empty || ownsLegacy) return Response.json({ error: "This user still owns a workspace. Transfer ownership or delete the workspace first to avoid orphaning customer data." }, { status: 409 });
     const userRef = db.collection("users").doc(uid);
     await writeAdminAudit(admin.uid, "user.deleted", "user", uid, { note: "Firebase Auth account and user profile data deleted; workspace ownership was checked." });
     await db.recursiveDelete(userRef);

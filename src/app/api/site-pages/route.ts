@@ -5,6 +5,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const allowed = ["about","features","pricing","help","faq","privacy","terms","cookies","status"] as const;
 const fields = ["eyebrow","title","description","seoTitle","seoDescription"] as const;
+type EditableSection = { id:string; type:"text"|"feature"|"image"|"cta"; title:string; body:string; imageUrl:string; buttonLabel:string; buttonUrl:string };
 
 export async function GET() {
   if (!isFirebaseAdminConfigured()) return Response.json({ pages: {} });
@@ -15,7 +16,7 @@ export async function GET() {
       if (!(allowed as readonly string[]).includes(doc.id)) continue;
       const data = doc.data();
       pages[doc.id] = {};
-      for (const field of fields) if (typeof data[field] === "string") pages[doc.id][field] = data[field] as string;
+      for (const field of fields) if (typeof data[field] === "string") pages[doc.id][field] = data[field] as string;\n      if (Array.isArray(data.sections)) pages[doc.id].sections = data.sections as unknown as string;
     }
     return Response.json({ pages }, { headers: { "Cache-Control": "no-store" } });
   } catch { return Response.json({ pages: {} }); }
@@ -28,14 +29,14 @@ export async function PATCH(request: Request) {
     const body = await request.json();
     const slug = typeof body.slug === "string" ? body.slug : "";
     if (!(allowed as readonly string[]).includes(slug)) return Response.json({ error: "Choose a supported public page." }, { status: 400 });
-    const updates: Record<string,string|Date> = {};
+    const updates: Record<string,unknown> = {};
     for (const field of fields) {
       if (body[field] === undefined) continue;
       const max = field === "description" || field === "seoDescription" ? 500 : 180;
       if (typeof body[field] !== "string" || body[field].length > max) return Response.json({ error: field + " must be text within " + max + " characters." }, { status: 400 });
       updates[field] = body[field].trim();
     }
-    if (!Object.keys(updates).length) return Response.json({ error: "No page content was provided." }, { status: 400 });
+    if (body.sections !== undefined) {\n      if (!Array.isArray(body.sections) || body.sections.length > 20) return Response.json({ error: "A page can contain up to 20 editable sections." }, { status: 400 });\n      const sections: EditableSection[] = [];\n      for (const item of body.sections) {\n        if (!item || typeof item !== "object" || !["text","feature","image","cta"].includes(item.type)) return Response.json({ error: "A section has an unsupported type." }, { status: 400 });\n        const section = item as Record<string,unknown>;\n        const values = ["id","title","body","imageUrl","buttonLabel","buttonUrl"];\n        if (values.some(key => typeof section[key] !== "string") || String(section.id).length > 80 || String(section.title).length > 180 || String(section.body).length > 1200 || String(section.imageUrl).length > 1000 || String(section.buttonLabel).length > 80 || String(section.buttonUrl).length > 500) return Response.json({ error: "Section fields are invalid or too long." }, { status: 400 });\n        if (section.imageUrl && !/^https:\\/\\//i.test(String(section.imageUrl))) return Response.json({ error: "Section images must use secure HTTPS URLs." }, { status: 400 });\n        if (section.buttonUrl && !/^(https:\\/\\/|\\/|mailto:)/i.test(String(section.buttonUrl))) return Response.json({ error: "Button links must be HTTPS, internal paths or mailto links." }, { status: 400 });\n        sections.push({ id:String(section.id), type:section.type as EditableSection["type"], title:String(section.title), body:String(section.body), imageUrl:String(section.imageUrl), buttonLabel:String(section.buttonLabel), buttonUrl:String(section.buttonUrl) });\n      }\n      updates.sections = sections;\n    }\n    if (!Object.keys(updates).length) return Response.json({ error: "No page content was provided." }, { status: 400 });
     updates.updatedAt = new Date();
     updates.updatedBy = admin.uid;
     await getAdminDb().collection("sitePages").doc(slug).set(updates,{merge:true});

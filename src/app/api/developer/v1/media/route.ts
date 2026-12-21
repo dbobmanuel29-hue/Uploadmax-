@@ -106,6 +106,7 @@ export async function DELETE(request: Request) {
   const apiSecret = process.env.CLOUDINARY_API_SECRET;
   if (!cloudName || !apiKey || !apiSecret) return NextResponse.json({ error: "Cloudinary server credentials are not configured." }, { status: 503, headers: { "Cache-Control": "no-store" } });
   try {
+    if (request.headers.get("x-postmax-confirm") !== "DELETE") return NextResponse.json({ error: "Permanent deletion requires the X-PostMax-Confirm: DELETE header." }, { status: 428, headers: { "Cache-Control": "no-store" } });
     const id = new URL(request.url).searchParams.get("id") || "";
     if (!/^[a-f0-9]{64}$/.test(id)) return NextResponse.json({ error: "Provide one valid media ID using ?id=MEDIA_ID. Bulk deletion is not available through the developer API." }, { status: 400 });
     const workspace = await getDeveloperWorkspace(principal.uid);

@@ -5,8 +5,8 @@ import { ArrowRight, BriefcaseBusiness, Camera, MessageCircle, Music2, Play, Spa
 import Link from "next/link";
 import type { Platform } from "@/lib/types";
 
-export function Brand({ href = "/", compact = false }: { href?: string; compact?: boolean }) {
-  return <Link href={href} className="brand" aria-label="PostMax home"><span className="brand-symbol" aria-hidden="true"><i /><i /><i /><i /></span>{!compact && <span>POSTMAX<span className="brand-period">.</span></span>}</Link>;
+export function Brand({ href = "/", compact = false, label = "POSTMAX" }: { href?: string; compact?: boolean; label?: string }) {
+  return <Link href={href} className="brand" aria-label="PostMax home"><span className="brand-symbol" aria-hidden="true"><i /><i /><i /><i /></span>{!compact && <span>{label.toUpperCase()}<span className="brand-period">.</span></span>}</Link>;
 }
 
 const platformIcons: Partial<Record<Platform, LucideIcon>> = { Instagram: Camera, Facebook: UsersRound, WhatsApp: MessageCircle, YouTube: Play, LinkedIn: BriefcaseBusiness, TikTok: Music2 };

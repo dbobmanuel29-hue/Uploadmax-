@@ -10,17 +10,22 @@ type SectionType = "text"|"feature"|"image"|"cta";
 type Section = {id:string;type:SectionType;title:string;body:string;imageUrl:string;buttonLabel:string;buttonUrl:string};
 type Fields = {eyebrow:string;title:string;description:string;seoTitle:string;seoDescription:string;sections:Section[]};
 const empty:Fields={eyebrow:"",title:"",description:"",seoTitle:"",seoDescription:"",sections:[]};
+type Design={brand:string;brandHover:string;background:string;surface:string;text:string;muted:string;logoText:string;footerText:string};
+const defaultDesign:Design={brand:"#153f37",brandHover:"#205549",background:"#f9faf7",surface:"#ffffff",text:"#152c29",muted:"#70807a",logoText:"PostMax",footerText:"A better way to bring your social presence together. Made for the ideas worth sharing."};
 const newSection=(type:SectionType):Section=>({id:"section-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),type,title:"New section",body:"Write your section content here.",imageUrl:"",buttonLabel:"",buttonUrl:""});
 
 export default function WebsiteManager(){
  const [token,setToken]=useState(""),[slug,setSlug]=useState<PageSlug>("about");
  const [all,setAll]=useState<Record<string,Partial<Fields>>>({}),[fields,setFields]=useState<Fields>(empty);
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
+ const [design,setDesign]=useState<Design>(defaultDesign),[designSaving,setDesignSaving]=useState(false);
  useEffect(()=>onAuthStateChanged(getFirebaseAuth(),async user=>{if(user)setToken(await user.getIdToken());}),[]);
+ useEffect(()=>{let active=true;fetch("/api/site-design",{cache:"no-store"}).then(r=>r.json()).then(data=>{if(active)setDesign({...defaultDesign,...data.settings});}).catch(()=>{});return()=>{active=false;}},[]);
  useEffect(()=>{let active=true;fetch("/api/site-pages",{cache:"no-store"}).then(r=>r.json()).then(data=>{if(active){setAll(data.pages||{});setLoading(false);}}).catch(()=>{if(active){setError("Could not load website pages.");setLoading(false);}});return()=>{active=false;}},[]);
  useEffect(()=>setFields({...empty,...all[slug],sections:Array.isArray(all[slug]?.sections)?all[slug]!.sections as Section[]:[]}),[slug,all]);
  const updateSection=(index:number,key:keyof Section,value:string)=>setFields(v=>({...v,sections:v.sections.map((s,i)=>i===index?{...s,[key]:value}:s)}));
  const moveSection=(index:number,direction:number)=>setFields(v=>{const next=[...v.sections];const target=index+direction;if(target<0||target>=next.length)return v;[next[index],next[target]]=[next[target],next[index]];return {...v,sections:next};});
+ async function saveDesign(){setDesignSaving(true);setError("");setMessage("");try{const response=await fetch("/api/site-design",{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(design)});const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not save design settings.");setMessage("Global website design settings saved. Refresh the public website to see the changes.");}catch(e){setError(e instanceof Error?e.message:"Design save failed.");}finally{setDesignSaving(false);}}
  async function save(){setSaving(true);setError("");setMessage("");try{const response=await fetch("/api/site-pages",{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({slug,...fields})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not save page.");setAll(old=>({...old,[slug]:{...fields}}));setMessage("Page content and section order saved.");}catch(e){setError(e instanceof Error?e.message:"Save failed.");}finally{setSaving(false);}}
  const input="input mt-2 w-full";
  return <section className="rounded-2xl border border-[#e0e9e3] bg-white p-5 shadow-sm sm:p-7">
@@ -40,6 +45,10 @@ export default function WebsiteManager(){
    </div>
   </>}
   {error&&<p className="mt-4 rounded-lg bg-red-50 p-3 text-xs text-red-700">{error}</p>}{message&&<p className="mt-4 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-700">{message}</p>}
+  <div className="mt-8 border-t border-border pt-6"><h3 className="text-sm font-extrabold">Global website design</h3><p className="mt-1 text-[10px] text-muted">Change the shared palette and footer copy without changing the original layout.</p>
+   <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{([{key:"brand",label:"Primary brand"},{key:"brandHover",label:"Brand hover"},{key:"background",label:"Page background"},{key:"surface",label:"Surface colour"},{key:"text",label:"Main text"},{key:"muted",label:"Muted text"}] as const).map(item=><label key={item.key} className="flex items-center gap-2 rounded-xl border border-border p-3 text-[10px] font-semibold"><input type="color" value={design[item.key]} onChange={e=>setDesign(v=>({...v,[item.key]:e.target.value}))} className="h-9 w-10 cursor-pointer rounded border-0 bg-transparent p-0"/><span>{item.label}<small className="mt-1 block font-normal text-muted">{design[item.key]}</small></span></label>)}</div>
+   <label className="mt-3 block text-[10px] font-semibold">Footer description<textarea className={input+" resize-y"} rows={2} maxLength={240} value={design.footerText} onChange={e=>setDesign(v=>({...v,footerText:e.target.value}))}/></label><button type="button" disabled={designSaving||!token} onClick={()=>void saveDesign()} className="btn btn-primary mt-3">{designSaving?"Saving…":"Save global design"}</button>
+  </div>
   <div className="mt-5 flex flex-wrap items-center gap-3"><button disabled={saving||loading||!token} onClick={()=>void save()} className="btn btn-primary">{saving?<RefreshCw size={14} className="animate-spin"/>:<Save size={14}/>} {saving?"Saving…":"Save page changes"}</button><span className="text-[10px] text-muted">Sections are limited to 20 per page.</span></div>
  </section>;
 }

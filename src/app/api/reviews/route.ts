@@ -59,11 +59,12 @@ export async function POST(request: Request) {
       email: user.email || null,
       rating,
       message,
-      published: true,
+      published: false,
+      moderationStatus: "pending",
       createdAt: existing.exists ? existing.data()?.createdAt || FieldValue.serverTimestamp() : FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
-    return Response.json({ ok: true, message: existing.exists ? "Your review has been updated." : "Thank you. Your review is now published." });
+    return Response.json({ ok: true, message: existing.exists ? "Your review has been updated." : "Thank you. Your review has been submitted for admin approval." });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to submit your review.";
     return Response.json({ error: message }, { status: message === "Authentication required." ? 401 : 400 });

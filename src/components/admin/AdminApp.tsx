@@ -13,6 +13,7 @@ type Audit={id:string;adminUid:string;action:string;targetType:string;targetId:s
 const nav=[["overview","Overview",LayoutDashboard],["users","Users",Users],["subscriptions","Subscriptions",CreditCard],["moderation","Reviews & moderation",Star],["content","Website content",Pencil],["integrations","Integrations",Plug],["support","Support",LifeBuoy],["system","System health",Activity],["admins","Administrators",UsersRound],["audit","Audit log",ScrollText],["security","Security",LockKeyhole]] as const;
 export default function AdminApp({section}:{section:string}){
  const [user,setUser]=useState<User|null>(null),[data,setData]=useState<Overview|null>(null),[accounts,setAccounts]=useState<Account[]>([]),[reviews,setReviews]=useState<Review[]>([]),[logs,setLogs]=useState<Audit[]>([]);
+ const [siteContent,setSiteContent]=useState<Record<string,string>>({});
  const [loading,setLoading]=useState(true),[error,setError]=useState(""),[denied,setDenied]=useState(false),[query,setQuery]=useState(""),[busy,setBusy]=useState(""),[notice,setNotice]=useState("");
  const token=useCallback(async()=>user?user.getIdToken():"",[user]);
  const request=useCallback(async(path:string,init:RequestInit={})=>{const idToken=await token();const response=await fetch(path,{...init,headers:{...(init.headers||{}),Authorization:"Bearer "+idToken,...(init.body?{"Content-Type":"application/json"}:{})},cache:"no-store"});const result=await response.json();if(!response.ok)throw new Error(result.error||"Admin request failed.");return result;},[token]);

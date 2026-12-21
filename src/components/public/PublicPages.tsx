@@ -153,3 +153,10 @@ export default function PublicPage({slug}:{slug:Slug}) {
   useEffect(()=>{fetch("/api/site-pages",{cache:"no-store"}).then(r=>r.json()).then(data=>setPageContent(data.pages?.[slug]||{})).catch(()=>undefined);},[slug]);
   return <div className="marketing"><SiteHeader active={`/${slug}`}/><main id="main-content" tabIndex={-1}><PageHero slug={slug} content={pageContent}/>{slug==="about"&&<About/>}{slug==="features"&&<Features/>}{slug==="pricing"&&<Pricing/>}{slug==="help"&&<Help/>}{slug==="faq"&&<FAQ/>}{(slug==="privacy"||slug==="terms"||slug==="cookies")&&<Legal slug={slug} />}{slug==="status"&&<Status/>}<EditableSections sections={pageContent.sections||[]}/><PublicSupplement slug={slug}/></main><SiteFooter/></div>;
 }
+
+
+export function CustomPublicPage({slug}:{slug:string}) {
+  const [content,setContent]=useState<{eyebrow?:string;title?:string;description?:string;sections?:EditableSection[]}>({});
+  useEffect(()=>{let active=true;fetch("/api/site-pages",{cache:"no-store"}).then(r=>r.json()).then(data=>{if(active)setContent(data.pages?.[slug]||{});}).catch(()=>undefined);return()=>{active=false;};},[slug]);
+  return <div className="marketing"><SiteHeader active={`/${slug}`}/><main id="main-content" tabIndex={-1}><section className="public-page-hero"><div className="site-container"><Reveal><div className="eyebrow">{content.eyebrow||"POSTMAX"}</div><h1>{content.title||" "}</h1><p>{content.description||""}</p></Reveal></div></section><EditableSections sections={content.sections||[]}/></main><SiteFooter/></div>;
+}

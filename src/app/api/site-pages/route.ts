@@ -3,7 +3,7 @@ import { adminError, requirePlatformAdmin, writeAdminAudit } from "@/lib/firebas
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-const allowed = ["about","features","pricing","help","faq","privacy","terms","cookies","status"] as const;
+const allowed = ["home","about","features","pricing","help","faq","privacy","terms","cookies","status"] as const;
 const fields = ["eyebrow","title","description","seoTitle","seoDescription"] as const;
 type EditableSection = { id:string; type:"text"|"feature"|"image"|"cta"; title:string; body:string; imageUrl:string; buttonLabel:string; buttonUrl:string };
 

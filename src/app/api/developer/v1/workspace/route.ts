@@ -12,10 +12,13 @@ export async function GET(request: Request) {
   if (!(await enforceDeveloperRateLimit(principal.uid, principal.appId))) return NextResponse.json({ error: "Developer API rate limit exceeded." }, { status: 429, headers: { "Retry-After": "60", "Cache-Control": "no-store" } });
   try {
     const workspace = await getDeveloperWorkspace(principal.uid);
-    const media = await getAdminDb().collection("users").doc(principal.uid).collection("media");
-    const scoped = workspace.id === principal.uid ? media : media.where("workspaceId", "==", workspace.id);
-    const count = await scoped.count().get();
-    return NextResponse.json({ workspace: { id: workspace.id, name: workspace.name }, mediaItems: count.data().count }, { headers: { "Cache-Control": "no-store" } });
+    const media = await getAdminDb().collection("users").doc(principal.uid).collection("media").limit(500).get();
+    const mediaItems = media.docs.filter(doc => {
+      const data = doc.data();
+      const assetWorkspaceId = typeof data.workspaceId === "string" ? data.workspaceId : principal.uid;
+      return assetWorkspaceId === workspace.id;
+    }).length;
+    return NextResponse.json({ workspace: { id: workspace.id, name: workspace.name }, mediaItems, mediaSampleTruncated: media.size === 500 }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to read workspace." }, { status: 403, headers: { "Cache-Control": "no-store" } });
   }

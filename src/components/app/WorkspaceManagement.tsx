@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
-import { AlertTriangle, Check, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, RefreshCw, Trash2 } from "lucide-react";
 import { useToast } from "@/components/providers";
 import { getFirebaseAuth } from "@/lib/firebase/client";
 
@@ -41,7 +41,7 @@ export function WorkspaceManagement() {
     catch (reason) { setError(reason instanceof Error ? reason.message : "Could not load workspaces."); }
     finally { setLoading(false); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []), []);
+  }));
 
   const selected = items.find(item => item.id === selectedId);
   const canManage = selected?.role === "owner";

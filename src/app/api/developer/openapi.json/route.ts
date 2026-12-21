@@ -4,7 +4,7 @@ const spec = {
   "info": {
     "title": "PostMax Developer API",
     "version": "1.0.0",
-    "description": "Free developer preview. Authenticate with a PostMax API key using the Bearer scheme. Current public API tools are read-only."
+    "description": "Free developer preview. Authenticate with a PostMax API key or OAuth 2.1 bearer token. MCP exposes workspace and media discovery tools; all media tools require media:read and workspace summary requires workspace:read."
   },
   "servers": [{ "url": "https://uploadmax.vercel.app/api" }],
   "components": {
@@ -16,7 +16,7 @@ const spec = {
     "/oauth/revoke": { "post": { "summary": "Revoke an access or refresh token", "security": [], "responses": { "200": { "description": "Token revoked or already invalid" } } } },
     "/mcp": {
       "get": { "summary": "MCP server information", "responses": { "200": { "description": "MCP server metadata" } } },
-      "post": { "summary": "MCP JSON-RPC endpoint", "description": "Supports initialize, ping, tools/list, and tools/call over JSON-RPC 2.0.", "responses": { "200": { "description": "JSON-RPC response" } } }
+      "post": { "summary": "MCP JSON-RPC endpoint", "description": "Supports initialize, ping, tools/list, and tools/call over JSON-RPC 2.0. Tools: postmax_workspace_summary (workspace:read), postmax_list_media, postmax_search_media, postmax_get_media, and postmax_list_media_groups (media:read). All media results are restricted to the authenticated user's active workspace.", "responses": { "200": { "description": "JSON-RPC response" } } }
     }
   }
 };

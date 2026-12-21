@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { FieldValue } from "firebase-admin/firestore";
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { getWorkspaceEntitlement } from "@/lib/firebase/plan-entitlements";
@@ -110,7 +111,7 @@ export async function POST(request: Request) {
       protocolVersion: "2025-03-26",
       capabilities: { tools: {} },
       serverInfo: { name: "PostMax", version: "1.0.0" },
-      instructions: "PostMax read-only tools. Only return data belonging to the authenticated account.",
+      instructions: "PostMax workspace and media tools. Only access the active workspace. Write tools require the matching media:write or media:delete scope. Permanent deletion requires the exact confirmation value DELETE.",
     });
   }
   if (method === "notifications/initialized") return new NextResponse(null, { status: 202 });
@@ -126,6 +127,12 @@ export async function POST(request: Request) {
         { name: "postmax_search_media", description: "Search the active workspace media library by filename or media type.", inputSchema: { type: "object", properties: { query: { type: "string", maxLength: 100, description: "Filename or title search." }, resourceType: { type: "string", enum: ["image", "video"] }, limit: { type: "integer", minimum: 1, maximum: 50 } } } },
         { name: "postmax_get_media", description: "Get metadata for one media item by its PostMax media ID.", inputSchema: { type: "object", properties: { mediaId: { type: "string", minLength: 1, maxLength: 128 } }, required: ["mediaId"] } },
         { name: "postmax_list_media_groups", description: "List the folders and collections represented in the active workspace media library, with item counts.", inputSchema: { type: "object", properties: {} } },
+      ] : []),
+      ...(auth.scopes.includes("media:write") ? [
+        { name: "postmax_update_media", description: "Update a media item's name, folder or collection in the active workspace. Requires media:write.", inputSchema: { type: "object", properties: { mediaId: { type: "string", pattern: "^[a-f0-9]{64}$" }, name: { type: "string", maxLength: 240 }, folder: { type: "string", maxLength: 80 }, collection: { type: "string", maxLength: 80 } }, required: ["mediaId"], additionalProperties: false } },
+      ] : []),
+      ...(auth.scopes.includes("media:delete") ? [
+        { name: "postmax_delete_media", description: "Permanently delete one media item from Cloudinary and PostMax. Destructive: requires media:delete and confirmation set exactly to DELETE.", inputSchema: { type: "object", properties: { mediaId: { type: "string", pattern: "^[a-f0-9]{64}$" }, confirmation: { type: "string", enum: ["DELETE"] } }, required: ["mediaId", "confirmation"], additionalProperties: false } },
       ] : []),
       ...(auth.scopes.includes("workspace:read") ? [
         { name: "postmax_workspace_summary", description: "Get a small summary of the authenticated PostMax workspace.", inputSchema: { type: "object", properties: {} } },
@@ -156,6 +163,61 @@ export async function POST(request: Request) {
         .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || ""))).slice(0, limit);
       await recordUsage(auth.uid, auth.appId, name, "success", Date.now() - startedAt);
       return rpc(id, { content: [{ type: "text", text: JSON.stringify(items) }], structuredContent: { items, workspace: workspace.name }, isError: false });
+    }
+    if (name === "postmax_update_media") {
+      if (!auth.scopes.includes("media:write")) { await recordUsage(auth.uid, auth.appId, name, "failed", Date.now() - startedAt, "Missing media:write permission"); return fail(id, -32003, "This API key does not have media:write permission."); }
+      const mediaId = typeof args.mediaId === "string" ? args.mediaId.trim() : "";
+      if (!/^[a-f0-9]{64}$/.test(mediaId)) return fail(id, -32602, "A valid mediaId is required.");
+      const updates: Record<string, string> = {};
+      for (const field of ["name", "folder", "collection"] as const) {
+        if (args[field] !== undefined) {
+          if (typeof args[field] !== "string" || args[field].trim().length > (field === "name" ? 240 : 80)) return fail(id, -32602, field + " must be text and within the allowed length.");
+          updates[field] = args[field].trim() || (field === "folder" || field === "collection" ? "Unsorted" : "");
+          if (field === "name" && !updates[field]) return fail(id, -32602, "Media name cannot be empty.");
+        }
+      }
+      if (!Object.keys(updates).length) return fail(id, -32602, "Provide at least one field: name, folder or collection.");
+      const workspace = await getWorkspaceContext(auth.uid);
+      const ref = db.collection("users").doc(auth.uid).collection("media").doc(mediaId);
+      const snapshot = await ref.get();
+      if (!snapshot.exists) return fail(id, -32004, "Media item not found.");
+      const data = snapshot.data() || {};
+      const assetWorkspaceId = typeof data.workspaceId === "string" ? data.workspaceId : auth.uid;
+      if (assetWorkspaceId !== workspace.id) return fail(id, -32004, "Media item not found in the active workspace.");
+      await ref.update({ ...updates, updatedAt: FieldValue.serverTimestamp() });
+      await db.collection("developerAuditLogs").add({ uid: auth.uid, appId: auth.appId, action: "media.updated", targetId: mediaId, fields: Object.keys(updates), createdAt: FieldValue.serverTimestamp() });
+      await recordUsage(auth.uid, auth.appId, name, "success", Date.now() - startedAt);
+      return rpc(id, { content: [{ type: "text", text: JSON.stringify({ success: true, mediaId, updated: updates }) }], structuredContent: { success: true, mediaId, updated: updates }, isError: false });
+    }
+    if (name === "postmax_delete_media") {
+      if (!auth.scopes.includes("media:delete")) { await recordUsage(auth.uid, auth.appId, name, "failed", Date.now() - startedAt, "Missing media:delete permission"); return fail(id, -32003, "This API key does not have media:delete permission."); }
+      const mediaId = typeof args.mediaId === "string" ? args.mediaId.trim() : "";
+      if (!/^[a-f0-9]{64}$/.test(mediaId) || args.confirmation !== "DELETE") return fail(id, -32602, "A valid mediaId and confirmation set exactly to DELETE are required.");
+      const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+      const apiKey = process.env.CLOUDINARY_API_KEY;
+      const apiSecret = process.env.CLOUDINARY_API_SECRET;
+      if (!cloudName || !apiKey || !apiSecret) return fail(id, -32000, "Cloudinary server credentials are not configured.");
+      const workspace = await getWorkspaceContext(auth.uid);
+      const ref = db.collection("users").doc(auth.uid).collection("media").doc(mediaId);
+      const snapshot = await ref.get();
+      if (!snapshot.exists) return fail(id, -32004, "Media item not found.");
+      const asset = snapshot.data() || {};
+      const assetWorkspaceId = typeof asset.workspaceId === "string" ? asset.workspaceId : auth.uid;
+      if (assetWorkspaceId !== workspace.id) return fail(id, -32004, "Media item not found in the active workspace.");
+      const publicId = typeof asset.publicId === "string" ? asset.publicId : "";
+      const resourceType = asset.resourceType === "video" ? "video" : asset.resourceType === "image" ? "image" : "";
+      if (!resourceType || !publicId.startsWith("postmax/" + auth.uid + "/")) return fail(id, -32003, "This media item cannot be verified as belonging to your account.");
+      const timestamp = Math.floor(Date.now() / 1000);
+      const deleteParams: Record<string, string> = { invalidate: "true", public_id: publicId, timestamp: String(timestamp) };
+      const toSign = Object.entries(deleteParams).sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => key + "=" + value).join("&");
+      const signature = createHash("sha1").update(toSign + apiSecret).digest("hex");
+      const response = await fetch("https://api.cloudinary.com/v1_1/" + encodeURIComponent(cloudName) + "/" + resourceType + "/destroy", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...deleteParams, api_key: apiKey, signature }), cache: "no-store" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !["ok", "not found"].includes(String(result.result || "").toLowerCase())) return fail(id, -32000, typeof result.error?.message === "string" ? result.error.message : "Cloudinary could not delete this asset.");
+      await ref.delete();
+      await db.collection("developerAuditLogs").add({ uid: auth.uid, appId: auth.appId, action: "media.deleted", targetId: mediaId, createdAt: FieldValue.serverTimestamp() });
+      await recordUsage(auth.uid, auth.appId, name, "success", Date.now() - startedAt);
+      return rpc(id, { content: [{ type: "text", text: JSON.stringify({ success: true, mediaId, deleted: true }) }], structuredContent: { success: true, mediaId, deleted: true }, isError: false });
     }
     if (name === "postmax_get_media") {
       if (!auth.scopes.includes("media:read")) { await recordUsage(auth.uid, auth.appId, name, "failed", Date.now() - startedAt, "Missing media:read permission"); return fail(id, -32003, "This API key does not have media:read permission."); }

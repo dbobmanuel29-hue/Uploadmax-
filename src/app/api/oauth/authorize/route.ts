@@ -4,7 +4,7 @@ import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { getAdminDb, verifyRequestUser } from "@/lib/firebase/admin";
 
 export const runtime = "nodejs";
-const allowedScopes = new Set(["workspace:read", "media:read"]);
+const allowedScopes = new Set(["workspace:read", "media:read", "media:write", "media:delete"]);
 function hash(value: string) { return createHash("sha256").update(value).digest("hex"); }
 function validRequest(params: URLSearchParams) {
   const clientId = params.get("client_id") || "";

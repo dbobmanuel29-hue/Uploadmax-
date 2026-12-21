@@ -145,9 +145,11 @@ export async function POST(request: Request) {
       const limit = Number.isFinite(requested) ? Math.min(50, Math.max(1, Math.floor(requested))) : 20;
       const workspace = await getWorkspaceContext(auth.uid);
       const mediaRef = db.collection("users").doc(auth.uid).collection("media");
-      const mediaQuery = workspace.id === auth.uid ? mediaRef : mediaRef.where("workspaceId", "==", workspace.id);
-      const snapshot = await mediaQuery.limit(200).get();
-      const items = snapshot.docs.map(doc => {
+      const snapshot = await mediaRef.limit(500).get();
+      const items = snapshot.docs.filter(doc => {
+        const assetWorkspaceId = typeof doc.data().workspaceId === "string" ? doc.data().workspaceId : auth.uid;
+        return assetWorkspaceId === workspace.id;
+      }).map(doc => {
         const data = doc.data();
         return { id: doc.id, name: data.name || data.originalFilename || "Untitled media", type: data.resourceType || data.type || "unknown", format: data.format || null, bytes: data.bytes || null, url: data.secureUrl || data.url || null, createdAt: data.createdAt?.toDate?.()?.toISOString?.() || null };
       }).filter(item => (!resourceType || item.type === resourceType) && (!queryText || String(item.name).toLowerCase().includes(queryText)))
@@ -173,18 +175,21 @@ export async function POST(request: Request) {
       if (!auth.scopes.includes("media:read")) { await recordUsage(auth.uid, auth.appId, name, "failed", Date.now() - startedAt, "Missing media:read permission"); return fail(id, -32003, "This API key does not have media:read permission."); }
       const workspace = await getWorkspaceContext(auth.uid);
       const mediaRef = db.collection("users").doc(auth.uid).collection("media");
-      const mediaQuery = workspace.id === auth.uid ? mediaRef : mediaRef.where("workspaceId", "==", workspace.id);
-      const snapshot = await mediaQuery.limit(500).get();
+      const snapshot = await mediaRef.limit(500).get();
+      const workspaceDocs = snapshot.docs.filter(doc => {
+        const assetWorkspaceId = typeof doc.data().workspaceId === "string" ? doc.data().workspaceId : auth.uid;
+        return assetWorkspaceId === workspace.id;
+      });
       const folders = new Map<string, number>();
       const collections = new Map<string, number>();
-      for (const doc of snapshot.docs) {
+      for (const doc of workspaceDocs) {
         const data = doc.data();
         const folder = typeof data.folder === "string" && data.folder.trim() ? data.folder.trim() : "Unsorted";
         const collection = typeof data.collection === "string" && data.collection.trim() ? data.collection.trim() : "Unsorted";
         folders.set(folder, (folders.get(folder) || 0) + 1);
         collections.set(collection, (collections.get(collection) || 0) + 1);
       }
-      const result = { workspace: workspace.name, sampledMediaItems: snapshot.size, folders: [...folders].map(([name, count]) => ({ name, count })).sort((a,b) => a.name.localeCompare(b.name)), collections: [...collections].map(([name, count]) => ({ name, count })).sort((a,b) => a.name.localeCompare(b.name)), truncated: snapshot.size === 500 };
+      const result = { workspace: workspace.name, sampledMediaItems: workspaceDocs.length, folders: [...folders].map(([name, count]) => ({ name, count })).sort((a,b) => a.name.localeCompare(b.name)), collections: [...collections].map(([name, count]) => ({ name, count })).sort((a,b) => a.name.localeCompare(b.name)), truncated: snapshot.size === 500 };
       await recordUsage(auth.uid, auth.appId, name, "success", Date.now() - startedAt);
       return rpc(id, { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result, isError: false });
     }
@@ -192,9 +197,12 @@ export async function POST(request: Request) {
       if (!auth.scopes.includes("workspace:read")) { await recordUsage(auth.uid, auth.appId, name, "failed", Date.now() - startedAt, "Missing workspace:read permission"); return fail(id, -32003, "This API key does not have workspace:read permission."); }
       const workspace = await getWorkspaceContext(auth.uid);
       const mediaRef = db.collection("users").doc(auth.uid).collection("media");
-      const mediaQuery = workspace.id === auth.uid ? mediaRef : mediaRef.where("workspaceId", "==", workspace.id);
-      const media = await mediaQuery.count().get();
-      const result = { mediaItems: media.data().count, workspace: workspace.name };
+      const media = await mediaRef.limit(500).get();
+      const mediaItems = media.docs.filter(doc => {
+        const assetWorkspaceId = typeof doc.data().workspaceId === "string" ? doc.data().workspaceId : auth.uid;
+        return assetWorkspaceId === workspace.id;
+      }).length;
+      const result = { mediaItems, mediaSampleTruncated: media.size === 500, workspace: workspace.name };
       await recordUsage(auth.uid, auth.appId, name, "success", Date.now() - startedAt);
       return rpc(id, { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result, isError: false });
     }
@@ -204,10 +212,12 @@ export async function POST(request: Request) {
       const limit = Number.isFinite(requested) ? Math.min(50, Math.max(1, Math.floor(requested))) : 20;
       const workspace = await getWorkspaceContext(auth.uid);
       const mediaRef = db.collection("users").doc(auth.uid).collection("media");
-      const mediaQuery = workspace.id === auth.uid ? mediaRef : mediaRef.where("workspaceId", "==", workspace.id);
-      const media = await mediaQuery.limit(200).get();
+      const media = await mediaRef.limit(500).get();
       const resourceType = args.resourceType === "image" || args.resourceType === "video" ? args.resourceType : "";
-      const items = media.docs.map(doc => {
+      const items = media.docs.filter(doc => {
+        const assetWorkspaceId = typeof doc.data().workspaceId === "string" ? doc.data().workspaceId : auth.uid;
+        return assetWorkspaceId === workspace.id;
+      }).map(doc => {
         const data = doc.data();
         return { id: doc.id, name: data.name || data.originalFilename || "Untitled media", type: data.resourceType || data.type || "unknown", format: data.format || null, bytes: data.bytes || null, url: data.secureUrl || data.url || null, createdAt: data.createdAt?.toDate?.()?.toISOString?.() || null };
       }).filter(item => !resourceType || item.type === resourceType).sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || ""))).slice(0, limit);

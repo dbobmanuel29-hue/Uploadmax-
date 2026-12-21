@@ -4,10 +4,9 @@ import Link from "next/link";
 import { Bell, CreditCard, LifeBuoy } from "lucide-react";
 import { EmptyState, PageHeading } from "@/components/ui";
 import { useNotificationCenter } from "@/components/providers";
+import { PlanComparison } from "./PlanComparison";
 
-export function BillingPage() {
-  return <div><PageHeading eyebrow="YOUR PLAN" title="Billing & subscription" description="Manage your PostMax plan and payment details."/><div className="panel mt-5 p-6 sm:p-8"><EmptyState icon={CreditCard} title="Billing is not available yet" description="Plans, subscriptions and checkout will appear here after payment processing is configured. No subscription or payment method has been created." action={<Link href="/pricing" className="btn btn-outline">View pricing updates</Link>}/></div></div>;
-}
+export function BillingPage() { return <PlanComparison/>; }
 
 export function SupportPage() {
   return <div><PageHeading eyebrow="HERE TO HELP" title="Help & support" description="Find guidance for your PostMax account."/><div className="mt-5 grid gap-4 md:grid-cols-2">

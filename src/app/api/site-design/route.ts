@@ -28,10 +28,10 @@ export async function GET() {
   try {
     const snapshot = await getAdminDb().collection("siteSettings").doc("design").get();
     const data = snapshot.data() || {};
-    const settings: Record<string,string> = { ...defaults };
+    const settings: Record<string,unknown> = { ...defaults };
     for (const field of colorFields) if (validColor(data[field])) settings[field] = data[field] as string;
     for (const field of textFields) if (typeof data[field] === "string") settings[field] = (data[field] as string).slice(0, field === "logoText" ? 32 : 240);
-    for (const field of linkFields) { const links = cleanLinks(data[field], field === "footerLinks"); if (links) (settings as Record<string,unknown>)[field] = links; }
+    for (const field of linkFields) { const links = cleanLinks(data[field], field === "footerLinks"); if (links) settings[field] = links; }
     return Response.json({ settings }, { headers: { "Cache-Control": "no-store" } });
   } catch { return Response.json({ settings: defaults }); }
 }
@@ -41,7 +41,7 @@ export async function PATCH(request: Request) {
   try {
     const admin = await requirePlatformAdmin(request);
     const body = await request.json();
-    const updates: Record<string,string|Date> = {};
+    const updates: Record<string,unknown> = {};
     for (const field of colorFields) {
       if (body[field] === undefined) continue;
       if (!validColor(body[field])) return Response.json({ error: field + " must be a six-digit hex colour." }, { status: 400 });
@@ -57,7 +57,7 @@ export async function PATCH(request: Request) {
       if (body[field] === undefined) continue;
       const links = cleanLinks(body[field], field === "footerLinks");
       if (!links) return Response.json({ error: field + " contains an invalid link or too many entries." }, { status: 400 });
-      (updates as Record<string,unknown>)[field] = links;
+      updates[field] = links;
     }
     if (!Object.keys(updates).length) return Response.json({ error: "No design settings were provided." }, { status: 400 });
     updates.updatedAt = new Date();

@@ -47,7 +47,15 @@ export async function DELETE(request: Request, context: { params: Promise<{ uid:
     }
     if (!owned.empty || ownsLegacy) return Response.json({ error: "This user still owns a workspace. Transfer ownership or delete the workspace first to avoid orphaning customer data." }, { status: 409 });
     const userRef = db.collection("users").doc(uid);
-    await writeAdminAudit(admin.uid, "user.deleted", "user", uid, { note: "Firebase Auth account and user profile data deleted; workspace ownership was checked." });
+    // Remove the departing account's membership records from every workspace after
+    // confirming it no longer owns any workspace. This prevents orphaned team entries.
+    const allWorkspaces = await db.collection("workspaces").get();
+    for (const workspace of allWorkspaces.docs) {
+      const memberRef = workspace.ref.collection("members").doc(uid);
+      const member = await memberRef.get();
+      if (member.exists) await memberRef.delete();
+    }
+    await writeAdminAudit(admin.uid, "user.deleted", "user", uid, { note: "Firebase Auth account, profile data and workspace memberships deleted after ownership checks." });
     await db.recursiveDelete(userRef);
     await db.collection("publicReviews").doc(uid).delete();
     await getAdminAuth().deleteUser(uid);

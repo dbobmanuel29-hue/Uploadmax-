@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
-import { isFirebaseAdminConfigured, verifyRequestUser } from "@/lib/firebase/admin";
+import { getAdminDb, isFirebaseAdminConfigured, verifyRequestUser } from "@/lib/firebase/admin";
+import { reserveAccountAiCredit } from "@/lib/firebase/plan-entitlements";
 
 export const runtime = "nodejs";
 
@@ -9,7 +10,14 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    await verifyRequestUser(request);
+    const user = await verifyRequestUser(request);
+    const profile = await getAdminDb().collection("users").doc(user.uid).get();
+    const workspaceId = typeof profile.data()?.defaultWorkspaceId === "string" ? profile.data()!.defaultWorkspaceId : user.uid;
+    const workspace = await getAdminDb().collection("workspaces").doc(workspaceId).get();
+    if (!workspace.exists) return Response.json({ error: "Your active workspace could not be verified." }, { status: 403 });
+    const ownerId = typeof workspace.data()?.ownerId === "string" ? workspace.data()!.ownerId : workspaceId;
+    const credit = await reserveAccountAiCredit(getAdminDb(), ownerId);
+    if (!credit.allowed) return Response.json({ error: "Your account has used all " + credit.limit + " AI credits for this month on the " + credit.plan + " plan. Upgrade to continue.", code: "AI_CREDITS_EXHAUSTED", plan: credit.plan, used: credit.used, limit: credit.limit }, { status: 429, headers: { "Cache-Control": "no-store" } });
     const body = await request.json();
     const action = body.action === "improve" || body.action === "shorten" ? body.action : "generate";
     const caption = typeof body.caption === "string" ? body.caption.slice(0, 5000) : "";

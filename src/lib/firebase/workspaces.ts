@@ -1,5 +1,6 @@
 import "server-only";
 import { getAdminDb, isFirebaseAdminConfigured, verifyRequestUser } from "@/lib/firebase/admin";
+import { getWorkspaceEntitlement } from "@/lib/firebase/plan-entitlements";
 
 export const WORKSPACE_ROLES = ["owner", "admin", "manager", "editor", "viewer"] as const;
 export type WorkspaceRole = (typeof WORKSPACE_ROLES)[number];
@@ -24,6 +25,8 @@ export async function requireWorkspaceRole(request: Request, workspaceId: string
   const [workspaceSnapshot, memberSnapshot] = await Promise.all([workspaceRef.get(), memberRef.get()]);
 
   if (!workspaceSnapshot.exists) throw Object.assign(new Error("Workspace not found."), { status: 404 });
+  const entitlement = await getWorkspaceEntitlement(db, workspaceId);
+  if (!entitlement.allowed) throw Object.assign(new Error(entitlement.reason || "This workspace is locked by its owner plan."), { status: 403, code: "WORKSPACE_LOCKED" });
   if (!memberSnapshot.exists || memberSnapshot.data()?.status !== "active") {
     throw Object.assign(new Error("You are not an active member of this workspace."), { status: 403 });
   }

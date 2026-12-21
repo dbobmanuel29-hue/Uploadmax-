@@ -1,5 +1,5 @@
 import { FieldValue } from "firebase-admin/firestore";
-import { getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
+import { getAdminAuth, getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import { adminError, requirePlatformAdmin, writeAdminAudit } from "@/lib/firebase/admin-guard";
 
 export const runtime = "nodejs";
@@ -44,6 +44,8 @@ export async function POST(request: Request, context: { params: Promise<{ uid: s
     const workspaceId = typeof body.workspaceId === "string" ? body.workspaceId.trim() : "";
     const newOwnerUid = typeof body.newOwnerUid === "string" ? body.newOwnerUid.trim() : "";
     if (!workspaceId || !newOwnerUid || newOwnerUid === formerOwnerUid) return Response.json({ error: "Choose a workspace and a different active member." }, { status: 400 });
+    const authUser = await getAdminAuth().getUser(newOwnerUid);
+    if (authUser.disabled) return Response.json({ error: "The selected member account is suspended. Reactivate it before transferring ownership." }, { status: 400 });
     const db = getAdminDb();
     const workspaceRef = db.collection("workspaces").doc(workspaceId);
     const oldMemberRef = workspaceRef.collection("members").doc(formerOwnerUid);

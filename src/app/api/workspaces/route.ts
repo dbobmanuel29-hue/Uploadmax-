@@ -1,5 +1,6 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminDb, isFirebaseAdminConfigured, verifyRequestUser } from "@/lib/firebase/admin";
+import { getPlanSummary, getWorkspaceEntitlement } from "@/lib/firebase/plan-entitlements";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,13 +36,16 @@ export async function GET(request: Request) {
       }
       const legacyData = legacyWorkspace.data() || {};
       const memberData = legacyMember.data() || {};
+      const entitlement = await getWorkspaceEntitlement(db, legacyWorkspace.id);
+      const plan = await getPlanSummary(db, user.uid);
       return Response.json({
-        ok: true,
+        ok: true, plan,
         workspaces: [{
           id: legacyWorkspace.id,
           name: typeof legacyData.name === "string" ? legacyData.name : "My workspace",
           role: typeof memberData.role === "string" ? memberData.role : "owner",
-          status: typeof memberData.status === "string" ? memberData.status : "active",
+          status: entitlement.allowed ? (typeof memberData.status === "string" ? memberData.status : "active") : "locked",
+          access: entitlement.allowed ? "active" : "locked",
           ownerId: typeof legacyData.ownerId === "string" ? legacyData.ownerId : user.uid,
           createdAt: serializeTimestamp(legacyData.createdAt),
           joinedAt: serializeTimestamp(memberData.joinedAt),
@@ -91,7 +95,12 @@ export async function GET(request: Request) {
       }
     }
 
-    return Response.json({ ok: true, workspaces }, { headers: { "Cache-Control": "no-store" } });
+    const plan = await getPlanSummary(db, user.uid);
+    const enrichedWorkspaces = await Promise.all(workspaces.map(async item => {
+      const entitlement = await getWorkspaceEntitlement(db, item.id);
+      return { ...item, access: entitlement.allowed ? "active" : "locked", status: entitlement.allowed ? item.status : "locked" };
+    }));
+    return Response.json({ ok: true, plan, workspaces: enrichedWorkspaces }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to load workspaces.";
     return Response.json({ error: message }, { status: message === "Authentication required." ? 401 : 400 });
@@ -113,6 +122,10 @@ export async function POST(request: Request) {
     }
 
     const db = getAdminDb();
+    const plan = await getPlanSummary(db, user.uid);
+    if (plan.ownedWorkspaceCount >= plan.limits.workspaces) {
+      return Response.json({ error: "Your " + plan.plan + " plan allows up to " + plan.limits.workspaces + " owned workspaces. Upgrade your plan to create another workspace.", code: "WORKSPACE_LIMIT_REACHED", plan: plan.plan, limit: plan.limits.workspaces }, { status: 403, headers: { "Cache-Control": "no-store" } });
+    }
     const profileRef = db.collection("users").doc(user.uid);
     const workspaceRef = db.collection("workspaces").doc();
     const memberRef = workspaceRef.collection("members").doc(user.uid);
@@ -188,6 +201,8 @@ export async function PATCH(request: Request) {
     const memberRef = workspaceRef.collection("members").doc(user.uid);
     const [workspaceSnapshot, memberSnapshot] = await Promise.all([workspaceRef.get(), memberRef.get()]);
     if (!workspaceSnapshot.exists) return Response.json({ error: "Workspace not found." }, { status: 404 });
+    const entitlement = await getWorkspaceEntitlement(db, workspaceId);
+    if (!entitlement.allowed) return Response.json({ error: entitlement.reason, code: "WORKSPACE_LOCKED", plan: entitlement.plan, limit: entitlement.limit }, { status: 403, headers: { "Cache-Control": "no-store" } });
     if (!memberSnapshot.exists || memberSnapshot.data()?.status !== "active") {
       return Response.json({ error: "You are not an active member of this workspace." }, { status: 403 });
     }

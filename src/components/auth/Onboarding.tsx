@@ -61,7 +61,7 @@ export default function Onboarding() {
     <div className="mx-auto max-w-[760px]">
       <header className="flex items-center justify-between"><Brand/><span className="text-[11px] font-semibold text-muted">Personal workspace setup</span></header>
       <section className="panel mt-10 p-6 sm:p-10">
-        <div className="eyebrow"><Sparkles size={13}/> LET'S MAKE POSTMAX YOURS</div>
+        <div className="eyebrow"><Sparkles size={13}/> LET&apos;S MAKE POSTMAX YOURS</div>
         <h1 className="mt-4 font-display text-[30px] font-extrabold tracking-[-.05em] sm:text-[38px]">Welcome{user?.displayName ? `, ${user.displayName.split(" ")[0]}` : ""}.</h1>
         <p className="mt-3 max-w-[560px] text-[13px] leading-relaxed text-muted">A few quick details will set up your own workspace. You can change these choices later.</p>
         <div className="mt-8 space-y-7">

@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
-import { getAdminDb } from "@/lib/firebase/admin";
+import { getAdminDb, isPostMaxOwner } from "@/lib/firebase/admin";
 import { getEffectivePlan, PLAN_LIMITS } from "@/lib/firebase/plan-entitlements";
 import { isWorkspaceRole, requireWorkspaceRole, workspaceErrorResponse } from "@/lib/firebase/workspaces";
 
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
       context.workspaceRef.collection("members").where("status", "==", "active").get(),
       context.workspaceRef.collection("invitations").where("status", "==", "pending").get(),
     ]);
-    if (members.size + pendingInvitations.size >= PLAN_LIMITS[plan].teamMembers) {
+    if (!(await isPostMaxOwner(ownerId)) && members.size + pendingInvitations.size >= PLAN_LIMITS[plan].teamMembers) {
       return Response.json({ error: "Your " + plan + " plan allows up to " + PLAN_LIMITS[plan].teamMembers + " team members per workspace, including pending invitations.", code: "TEAM_LIMIT_REACHED", plan, limit: PLAN_LIMITS[plan].teamMembers }, { status: 403 });
     }
     if (context.role === "admin" && role === "admin") {

@@ -8,12 +8,12 @@ function jsonError(message: string, status: number) {
   return Response.json({ error: message }, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-function isTrustedCloudinaryUrl(value: string, cloudName: string, kind: "image" | "video") {
+function isTrustedCloudinaryUrl(value: string, cloudName: string, kind: "image" | "video", uid: string) {
   try {
     const url = new URL(value);
     return url.protocol === "https:" &&
       url.hostname === "res.cloudinary.com" &&
-      url.pathname.startsWith(`/${cloudName}/${kind}/upload/`) &&
+      url.pathname.startsWith(`/${cloudName}/${kind}/upload/`) && url.pathname.includes(`/postmax/${uid}/`) &&
       !url.username && !url.password;
   } catch { return false; }
 }
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
     }
 
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME || "";
-    if (!cloudName || !isTrustedCloudinaryUrl(mediaUrl, cloudName, mediaType)) {
+    if (!cloudName || !isTrustedCloudinaryUrl(mediaUrl, cloudName, mediaType, (await requireWorkspaceRole(request, workspaceId, ["owner", "admin", "manager"])).user.uid)) {
       return jsonError("Media must be uploaded to this PostMax Cloudinary account before Instagram can fetch it. Check Cloudinary configuration.", 503);
     }
 

@@ -20,7 +20,7 @@ export function ContentListPage({ type }: { type: "scheduled" | "drafts" | "publ
 export function AccountsPage() {
   const { toast } = useToast();
   const [workspaceId, setWorkspaceId] = useState("");
-  const [accounts, setAccounts] = useState<{ id: string; provider: string; status: string; connectedAt: string | null }[]>([]);
+  const [accounts, setAccounts] = useState<{ id: string; provider: string; status: string; connectedAt: string | null; availableAccounts?: { id: string; username: string | null }[]; assetDiscoveryStatus?: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState("");
@@ -80,7 +80,7 @@ export function AccountsPage() {
             <Badge tone={connected ? "green" : "neutral"}>{loading && isInstagram ? "Checking…" : connected ? (instagram.status === "authorized_pending_asset_selection" ? "Authorized · setup needed" : instagram.status) : "Not connected"}</Badge>
           </div>
           <h2 className="mt-5 text-[15px] font-extrabold">{platform}</h2>
-          <p className="mt-1 text-[11px] leading-relaxed text-muted">{isInstagram ? connected ? "Meta authorization is saved. Finish asset confirmation before publishing is enabled." : "Connect an Instagram professional account through Meta." : `Official ${platform} authorization will be added after the Instagram integration is verified.`}</p>
+          <p className="mt-1 text-[11px] leading-relaxed text-muted">{isInstagram ? connected ? (instagram.availableAccounts?.length ? `Meta authorization is saved. Discovered: ${instagram.availableAccounts.map(account => account.username ? "@" + account.username : account.id).join(", ")}. Account confirmation is still required before publishing.` : "Meta authorization is saved, but no Instagram asset has been confirmed yet. Check the Meta configuration assigned Instagram assets.") : "Connect an Instagram professional account through Meta." : `Official ${platform} authorization will be added after the Instagram integration is verified.`}</p>
           {isInstagram ? <button type="button" disabled={loading || connecting || connected || !workspaceId} onClick={connectInstagram} className="btn btn-outline btn-sm mt-5 w-full disabled:opacity-60">{connecting ? "Redirecting to Meta…" : connected ? "Authorized" : "Connect Instagram"}</button> : <button type="button" disabled className="btn btn-outline btn-sm mt-5 w-full opacity-60">Coming next</button>}
         </section>;
       })}

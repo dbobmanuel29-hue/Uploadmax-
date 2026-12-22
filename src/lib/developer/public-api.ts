@@ -48,7 +48,7 @@ export async function getDeveloperWorkspace(uid: string) {
   if (!workspace.exists || !member.exists || member.data()?.status !== "active") throw new Error("The active workspace could not be verified.");
   const entitlement = await getWorkspaceEntitlement(db, workspaceId);
   if (!entitlement.allowed) throw new Error(entitlement.reason || "This workspace is locked by its owner's plan.");
-  return { id: workspaceId, name: String(workspace.data()?.name || "PostMax workspace") };
+  return { id: workspaceId, name: String(workspace.data()?.name || "PostMax workspace"), role: String(member.data()?.role || "viewer") };
 }
 
 export async function enforceDeveloperRateLimit(uid: string, appId: string) {

@@ -11,7 +11,7 @@ export async function GET(request: Request) {
     const snapshot = await workspaceRef.collection("socialAccounts").get();
     const accounts = snapshot.docs.map(doc => {
       const data = doc.data();
-      return { id: doc.id, provider: data.provider, providerName: data.providerName, status: data.status, connectedAt: data.connectedAt?.toDate?.()?.toISOString?.() || null, availableAccounts: Array.isArray(data.availableAccounts) ? data.availableAccounts : [], assetDiscoveryStatus: data.assetDiscoveryStatus || "pending" };
+      return { id: doc.id, provider: data.provider, providerName: data.providerName, status: data.status, connectedAt: data.connectedAt?.toDate?.()?.toISOString?.() || null, availableAccounts: Array.isArray(data.availableAccounts) ? data.availableAccounts : [], assetDiscoveryStatus: data.assetDiscoveryStatus || "pending", confirmedAccount: data.confirmedAccount || null };
     });
     return Response.json({ ok: true, accounts }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {

@@ -44,7 +44,7 @@ export async function POST(request: Request) {
     if (!workspaceId || !mediaType || !mediaUrl) return jsonError("Choose one image or video and a workspace before publishing.", 400);
     if (caption.length > 2200) return jsonError("Instagram captions cannot exceed 2,200 characters.", 400);
 
-    const { workspaceRef, user } = await requireWorkspaceRole(request, workspaceId, ["owner", "admin", "manager"]);
+    const { workspaceRef, user } = await requireWorkspaceRole(request, workspaceId, ["owner", "admin", "manager", "editor"]);
     const accountRef = workspaceRef.collection("socialAccounts").doc("instagram-meta");
     const snapshot = await accountRef.get();
     if (!snapshot.exists) return jsonError("Connect Instagram before publishing.", 409);

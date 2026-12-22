@@ -46,17 +46,30 @@ export async function POST(request: Request) {
 
     const body = await request.json().catch(() => ({}));
     const platform = typeof body.platform === "string" ? body.platform : "Instagram";
-    const caption = typeof body.caption === "string" ? body.caption.trim() : "";
-    const mediaType = body.mediaType === "video" ? "video" : body.mediaType === "image" ? "image" : "";
-    const mediaUrls = Array.isArray(body.mediaUrls) ? body.mediaUrls.filter((v: unknown): v is string => typeof v === "string") : [];
     if (platform !== "Instagram") return fail("The Developer API currently supports direct publishing to Instagram only.", 400);
+    const db = getAdminDb();
+    const workspaceRef = db.collection("workspaces").doc(workspace.id);
+    const postId = typeof body.postId === "string" ? body.postId.trim() : "";
+    let sourcePostRef: FirebaseFirestore.DocumentReference | null = null;
+    let caption = typeof body.caption === "string" ? body.caption.trim() : "";
+    let mediaType = body.mediaType === "video" ? "video" : body.mediaType === "image" ? "image" : "";
+    let mediaUrls = Array.isArray(body.mediaUrls) && body.mediaUrls.every((value: unknown) => typeof value === "string")
+      ? body.mediaUrls as string[] : [];
+    if (postId) {
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(postId)) return fail("A valid calendar postId is required.", 400);
+      sourcePostRef = workspaceRef.collection("contentPosts").doc(postId);
+      const sourceSnapshot = await sourcePostRef.get();
+      if (!sourceSnapshot.exists) return fail("Calendar post not found in this workspace.", 404);
+      const sourcePost = sourceSnapshot.data() || {};
+      if (!["draft", "scheduled"].includes(String(sourcePost.status))) return fail("Only draft or scheduled calendar posts can be published from this endpoint.", 409);
+      if (!Array.isArray(sourcePost.platforms) || !sourcePost.platforms.includes("Instagram")) return fail("Add Instagram as a destination on this calendar post before publishing.", 400);
+      caption = typeof sourcePost.caption === "string" ? sourcePost.caption.trim() : "";
+      mediaType = sourcePost.mediaType === "video" ? "video" : sourcePost.mediaType === "image" ? "image" : "";
+      mediaUrls = Array.isArray(sourcePost.mediaUrls) && sourcePost.mediaUrls.every((value: unknown) => typeof value === "string") ? sourcePost.mediaUrls : [];
+    }
     if (!mediaType || !mediaUrls.length || mediaUrls.length > 10) return fail("Provide one to ten uploaded images, or exactly one video.", 400);
     if (mediaType === "video" && mediaUrls.length !== 1) return fail("A video publish must contain exactly one video.", 400);
     if (caption.length > 2200) return fail("Instagram captions cannot exceed 2,200 characters.", 400);
-    if (mediaType === "video" && mediaUrls.length !== 1) return fail("Video carousels are not supported by this endpoint.", 400);
-
-    const db = getAdminDb();
-    const workspaceRef = db.collection("workspaces").doc(workspace.id);
     const accountRef = workspaceRef.collection("socialAccounts").doc("instagram-meta");
     const snapshot = await accountRef.get();
     if (!snapshot.exists) return fail("Connect Instagram in PostMax before publishing.", 409);
@@ -102,8 +115,10 @@ export async function POST(request: Request) {
         permalink: typeof details.permalink === "string" ? details.permalink : null,
         providerMediaType: typeof details.media_type === "string" ? details.media_type : (mediaType === "video" ? "REELS" : mediaUrls.length > 1 ? "CAROUSEL_ALBUM" : "IMAGE"),
         publishedAt: FieldValue.serverTimestamp(), createdAt: FieldValue.serverTimestamp(), status: "published", createdBy: principal.uid, source: "developer_api",
+        sourceContentPostId: postId || null,
       }, { merge: true }),
-      db.collection("developerAuditLogs").add({ uid: principal.uid, appId: principal.appId, action: "social.instagram.published", targetId: published.id, createdAt: FieldValue.serverTimestamp() }),
+      ...(sourcePostRef ? [sourcePostRef.update({ status: "published", publishedAt: FieldValue.serverTimestamp(), provider: "instagram", providerMediaId: published.id, permalink: typeof details.permalink === "string" ? details.permalink : null, updatedAt: FieldValue.serverTimestamp(), lastError: null })] : []),
+      db.collection("developerAuditLogs").add({ uid: principal.uid, appId: principal.appId, action: "social.instagram.published", targetId: published.id, sourcePostId: postId || null, createdAt: FieldValue.serverTimestamp() }),
     ]);
     return Response.json({ ok: true, status: "published", platform: "Instagram", mediaId: published.id, permalink: typeof details.permalink === "string" ? details.permalink : null, username: account.confirmedAccount.username || null }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {

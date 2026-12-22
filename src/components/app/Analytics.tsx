@@ -16,6 +16,7 @@ type InsightData = {
   errors?: string[];
   mediaError?: string | null;
   note?: string | null;
+  error?: string;
 };
 
 const number = (value: number | null | undefined) => value === null || value === undefined ? "—" : new Intl.NumberFormat().format(value);

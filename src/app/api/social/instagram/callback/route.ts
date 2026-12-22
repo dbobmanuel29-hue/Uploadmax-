@@ -45,6 +45,34 @@ export async function GET(request: Request) {
     const workspaceId = String(stateData.workspaceId || "");
     const uid = String(stateData.uid || "");
     if (!workspaceId || !uid) return resultPage("Connection could not be saved", "The workspace authorization record was incomplete.", 400);
+
+    // Unified Login returns a business integration token. Discover the Instagram
+    // assets shared with that token; /me is the system user, not the IG profile.
+    let availableAccounts: { id: string; username: string | null }[] = [];
+    let assetDiscoveryStatus: "complete" | "pending" = "complete";
+    try {
+      const assetsUrl = new URL(`https://graph.facebook.com/${config.version}/me/assigned_instagram_accounts`);
+      assetsUrl.searchParams.set("fields", "id,username");
+      const assetsResponse = await fetch(assetsUrl, {
+        headers: { Authorization: `Bearer ${tokenData.access_token}` },
+        cache: "no-store",
+        signal: AbortSignal.timeout(15000),
+      });
+      const assetsData = await assetsResponse.json().catch(() => ({}));
+      if (assetsResponse.ok && Array.isArray(assetsData.data)) {
+        availableAccounts = assetsData.data
+          .filter((item: unknown): item is { id: string; username?: string } =>
+            !!item && typeof item === "object" && "id" in item && typeof item.id === "string")
+          .map(item => ({ id: item.id, username: typeof item.username === "string" ? item.username : null }));
+      } else {
+        assetDiscoveryStatus = "pending";
+        console.warn("Meta Instagram asset discovery returned HTTP", assetsResponse.status);
+      }
+    } catch {
+      assetDiscoveryStatus = "pending";
+      console.warn("Meta Instagram asset discovery could not be completed.");
+    }
+
     const accountRef = db.collection("workspaces").doc(workspaceId).collection("socialAccounts").doc("instagram-meta");
     await db.runTransaction(async transaction => {
       const currentState = await transaction.get(stateRef);
@@ -59,11 +87,18 @@ export async function GET(request: Request) {
         connectedBy: uid,
         connectedAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
+        availableAccounts,
+        assetDiscoveryStatus,
         permissionsRequested: ["instagram_basic", "instagram_content_publish", "instagram_manage_comments", "instagram_manage_messages"],
       }, { merge: true });
       transaction.update(stateRef, { used: true, usedAt: FieldValue.serverTimestamp() });
     });
-    return resultPage("Instagram authorized", "Meta authorization succeeded. The account asset still needs to be confirmed in PostMax before publishing can be enabled.");
+    return resultPage(
+      "Instagram authorized",
+      availableAccounts.length
+        ? `Meta authorization succeeded and ${availableAccounts.length} Instagram account(s) were discovered. Confirm the account in PostMax before publishing is enabled.`
+        : "Meta authorization succeeded, but no Instagram account asset was confirmed yet. Check the configuration's assigned assets in Meta and retry asset discovery from PostMax."
+    );
   } catch (cause) {
     console.error("Instagram OAuth callback failed:", cause instanceof Error ? cause.message : "unknown error");
     return resultPage("Instagram connection failed", "PostMax could not safely complete this connection. Check server configuration and try again.", 500);

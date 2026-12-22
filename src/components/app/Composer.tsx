@@ -144,7 +144,11 @@ export default function ComposerPage() {
       const mediaData = await mediaResponse.json().catch(() => ({}));
       if (!mediaResponse.ok || typeof mediaData.workspaceId !== "string") throw new Error(mediaData.error || "Could not identify your active workspace.");
       const workspaceId = mediaData.workspaceId;
-      let mediaUrl = item.file ? "" : item.url;
+      let mediaUrl = item.file
+        ? ""
+        : item.kind === "image"
+          ? item.url.replace("/upload/", "/upload/f_jpg,q_90/")
+          : item.url;
       if (item.file) {
         const uploadFile = item.kind === "image" ? await prepareInstagramJpeg(item.file) : item.file;
         if (item.kind === "image" && uploadFile.size > 8 * 1024 * 1024) {

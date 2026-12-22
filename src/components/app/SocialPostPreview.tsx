@@ -8,7 +8,6 @@ type Props = { platform: Platform; media: PreviewMedia[]; caption: string; title
 
 const platformHandle: Record<Platform, string> = {
   Instagram: "@youraccount",
-  TikTok: "@youraccount",
   YouTube: "@yourchannel",
   LinkedIn: "Your professional profile",
 };
@@ -24,7 +23,6 @@ function Media({ media }: { media: PreviewMedia[] }) {
 export default function SocialPostPreview({ platform, media, caption, title }: Props) {
   const isShorts = platform === "YouTube";
   const isReels = platform === "Instagram";
-  const isTikTok = false;
   const isLinkedIn = platform === "LinkedIn";
   return <div className="rounded-xl bg-[var(--surface-alt)] p-3 sm:p-5">
     <div className="mb-3 flex items-center justify-between"><span className="text-[10px] font-bold text-muted">LIVE {platform} PREVIEW</span><span className="text-[9px] text-muted">Illustrative UI · not an exact app screenshot</span></div>
@@ -41,7 +39,6 @@ export default function SocialPostPreview({ platform, media, caption, title }: P
         <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black via-black/85 to-transparent px-3 pb-4 pt-10">
           {isShorts ? <><div className="flex items-center gap-2"><span className="grid h-7 w-7 place-items-center rounded-full border border-white/40 text-[8px]">SC</span><b className="text-[10px]">@scott</b><span className="rounded-full bg-white px-2 py-1 text-[8px] font-bold text-black">Subscribe</span></div><b className="mt-2 block line-clamp-2 text-[10px]">{title || "Your video title goes here..."}</b></> : <><b className="block text-[11px]">{platformHandle[platform]}</b><p className="mt-2 line-clamp-2 text-[10px] text-white/80">{caption || "Enter your main caption here..."}</p><p className="mt-2 flex items-center gap-1 text-[9px] font-semibold"><Music2 size={11}/> original sound - {platformHandle[platform].replace("@","")}</p></>}
         </div>
-        {isTikTok && <div className="absolute bottom-2 right-3 z-30 grid h-8 w-8 place-items-center rounded-full border border-white/40 bg-[#17223c] text-[7px] font-black">SCOT</div>}
       </div>
     </div>
   </div>;

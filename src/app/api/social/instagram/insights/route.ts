@@ -53,13 +53,21 @@ export async function GET(request: Request) {
     const igId = String(account.confirmedAccount.id);
     const base = `https://graph.facebook.com/${config.version}`;
     const metricNames = ["reach", "views", "accounts_engaged", "total_interactions", "profile_views"];
+    const until = Math.floor(Date.now() / 1000);
+    const since = until - 28 * 24 * 60 * 60;
     const metrics: Record<string, number | null> = {};
     const metricErrors: string[] = [];
 
     await Promise.all(metricNames.map(async name => {
       const metricUrl = new URL(`${base}/${encodeURIComponent(igId)}/insights`);
       metricUrl.searchParams.set("metric", name);
-      metricUrl.searchParams.set("period", "days_28");
+      // Account-level aggregate metrics require metric_type=total_value.
+      // Use daily aggregation across an explicit 28-day window so Meta returns
+      // one total for each supported metric instead of rejecting the request.
+      metricUrl.searchParams.set("period", "day");
+      metricUrl.searchParams.set("metric_type", "total_value");
+      metricUrl.searchParams.set("since", String(since));
+      metricUrl.searchParams.set("until", String(until));
       try {
         const data = await graphGet(metricUrl, token);
         const row = Array.isArray(data.data) ? data.data.find((item: any) => item.name === name) : null;

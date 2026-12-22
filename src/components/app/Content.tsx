@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { getFirebaseAuth } from "@/lib/firebase/client";
 import Link from "next/link";
 import { AlertCircle, ArrowRight, CalendarClock, Check, ChevronDown, Copy, Ellipsis, ExternalLink, FilePenLine, FolderOpen, Hash, Link2, Plus, Search, ShieldCheck, Trash2, UsersRound } from "lucide-react";
 import { Badge, ConfirmDialog, EmptyState, Modal, PageHeading, PlatformIcon, PlatformStack, SectionHeading, statusTone } from "@/components/ui";
@@ -17,8 +18,75 @@ export function ContentListPage({ type }: { type: "scheduled" | "drafts" | "publ
 }
 
 export function AccountsPage() {
-  const platforms: Platform[] = ["Instagram", "TikTok", "Facebook", "YouTube", "LinkedIn", "X"];
-  return <div><PageHeading eyebrow="YOUR CHANNELS" title="Social accounts" description="Connect the channels you manage through each platform's official authorization flow."/><div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{platforms.map(platform=><section key={platform} className="panel p-5"><div className="flex items-center justify-between"><span className="grid h-11 w-11 place-items-center rounded-xl bg-[var(--surface-alt)]"><PlatformIcon platform={platform} size={22} color/></span><Badge tone="neutral">Not connected</Badge></div><h2 className="mt-5 text-[15px] font-extrabold">{platform}</h2><p className="mt-1 text-[11px] leading-relaxed text-muted">Official account authorization for {platform} is not enabled yet.</p><button type="button" disabled className="btn btn-outline btn-sm mt-5 w-full opacity-60">Connection coming soon</button></section>)}</div><div className="mt-5 flex items-start gap-3 rounded-xl border border-border bg-surface p-5"><ShieldCheck size={20} className="shrink-0 text-brand"/><div><b className="text-[12px]">Secure account connections</b><p className="mt-1 text-[11px] leading-relaxed text-muted">PostMax will use official OAuth authorization and server-side token handling. Never enter your social account password into PostMax.</p></div></div></div>;
+  const { toast } = useToast();
+  const [workspaceId, setWorkspaceId] = useState("");
+  const [accounts, setAccounts] = useState<{ id: string; provider: string; status: string; connectedAt: string | null }[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [connecting, setConnecting] = useState(false);
+  const [error, setError] = useState("");
+
+  async function loadAccounts() {
+    const user = getFirebaseAuth().currentUser;
+    if (!user) return;
+    const token = await user.getIdToken();
+    const profileResponse = await fetch("/api/profile", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+    const profileData = await profileResponse.json().catch(() => ({}));
+    const id = profileData.profile?.defaultWorkspaceId || "";
+    if (!id) { setError("No active workspace was found. Refresh your workspace or sign in again."); setLoading(false); return; }
+    setWorkspaceId(id);
+    const response = await fetch(`/api/social/instagram?workspaceId=${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Could not load connected accounts.");
+    setAccounts(data.accounts || []);
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    loadAccounts().catch(cause => { setError(cause instanceof Error ? cause.message : "Could not load accounts."); setLoading(false); });
+  }, []);
+
+  async function connectInstagram() {
+    if (!workspaceId || connecting) return;
+    setConnecting(true); setError("");
+    try {
+      const user = getFirebaseAuth().currentUser;
+      if (!user) throw new Error("Please sign in again.");
+      const response = await fetch("/api/social/instagram/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
+        body: JSON.stringify({ workspaceId }),
+        cache: "no-store",
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.authorizationUrl) throw new Error(data.error || "Instagram connection is not configured yet.");
+      window.location.assign(data.authorizationUrl);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Instagram connection failed.";
+      setError(message); toast("Instagram isn't ready yet", message, "error"); setConnecting(false);
+    }
+  }
+
+  const instagram = accounts.find(account => account.provider === "instagram");
+  return <div>
+    <PageHeading eyebrow="YOUR CHANNELS" title="Social accounts" description="Connect your channels through their official authorization flows."/>
+    {error && <div role="alert" className="mt-4 flex items-start gap-2 rounded-xl border border-[#d8a36b]/40 bg-[#d8a36b]/10 p-3 text-[11px]"><AlertCircle size={16} className="shrink-0"/><span>{error}</span></div>}
+    <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {(["Instagram", "TikTok", "Facebook", "LinkedIn", "X"] as Platform[]).map(platform => {
+        const isInstagram = platform === "Instagram";
+        const connected = isInstagram && !!instagram;
+        return <section key={platform} className="panel p-5">
+          <div className="flex items-center justify-between">
+            <span className="grid h-11 w-11 place-items-center rounded-xl bg-[var(--surface-alt)]"><PlatformIcon platform={platform} size={22} color/></span>
+            <Badge tone={connected ? "success" : "neutral"}>{loading && isInstagram ? "Checking…" : connected ? (instagram.status === "authorized_pending_asset_selection" ? "Authorized · setup needed" : instagram.status) : "Not connected"}</Badge>
+          </div>
+          <h2 className="mt-5 text-[15px] font-extrabold">{platform}</h2>
+          <p className="mt-1 text-[11px] leading-relaxed text-muted">{isInstagram ? connected ? "Meta authorization is saved. Finish asset confirmation before publishing is enabled." : "Connect an Instagram professional account through Meta." : `Official ${platform} authorization will be added after the Instagram integration is verified.`}</p>
+          {isInstagram ? <button type="button" disabled={loading || connecting || connected || !workspaceId} onClick={connectInstagram} className="btn btn-outline btn-sm mt-5 w-full disabled:opacity-60">{connecting ? "Redirecting to Meta…" : connected ? "Authorized" : "Connect Instagram"}</button> : <button type="button" disabled className="btn btn-outline btn-sm mt-5 w-full opacity-60">Coming next</button>}
+        </section>;
+      })}
+    </div>
+    <div className="mt-5 flex items-start gap-3 rounded-xl border border-border bg-surface p-5"><ShieldCheck size={20} className="shrink-0 text-brand"/><div><b className="text-[12px]">Secure account connections</b><p className="mt-1 text-[11px] leading-relaxed text-muted">PostMax uses official authorization and encrypts provider tokens on the server. Your social passwords are never requested by PostMax.</p></div></div>
+  </div>;
 }
 
 type HashtagGroup = { id: number; name: string; tags: string[]; color: string };

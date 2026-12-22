@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type DragEvent } from "react";
 import Link from "next/link";
+import { getFirebaseAuth } from "@/lib/firebase/client";
 import { AlertTriangle, ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, List, Plus, RotateCcw } from "lucide-react";
 import { Badge, EmptyState, Modal, PageHeading, PlatformIcon, PlatformStack, statusTone } from "@/components/ui";
 import { useToast } from "@/components/providers";

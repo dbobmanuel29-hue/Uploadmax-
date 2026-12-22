@@ -12,11 +12,11 @@ import { getFirebaseAuth } from "@/lib/firebase/client";
 
 type LocalMedia = { id: string; file: File | null; name: string; url: string; kind: "image" | "video" };
 type LibraryAsset = { id: string; name: string; secureUrl: string; resourceType: "image" | "video"; bytes: number; format?: string };
-const platforms: Platform[] = ["Instagram", "YouTube", "TikTok"];
+const platforms: Platform[] = ["Instagram"];
 const platformRules: Record<Platform, { limit: number; note: string }> = {
   Instagram: { limit: 2200, note: "Photo or video required. Square and portrait images work best." },
-  TikTok: { limit: 2200, note: "A video is required for TikTok posts." },
-  YouTube: { limit: 5000, note: "A video and a title are required for YouTube." },
+  LinkedIn: { limit: 3000, note: "Prepare a professional text, image or video update for LinkedIn. Publishing will be enabled after the LinkedIn connection is completed." },
+  YouTube: { limit: 5000, note: "A video and a title are required for YouTube. Publishing will be enabled after the YouTube connection is completed." },
 };
 
 export default function ComposerPage() {
@@ -83,7 +83,7 @@ export default function ComposerPage() {
   function updateActiveCaption(platform: Platform, value: string) { if (captionMode === "general") setCaption(value); else setPlatformCaptions(current => ({ ...current, [platform]: value })); }
   function addHashtag(tag: string, platform = preview) { const clean = tag.startsWith("#") ? tag : `#${tag}`; updateActiveCaption(platform, `${activeCaption(platform)}${activeCaption(platform) && !activeCaption(platform).endsWith(" ") ? " " : ""}${clean}`); }
   const hashtagSuggestions = (() => { const text = `${caption} ${title}`.toLowerCase(); return text.includes("anime") ? ["#Anime", "#AnimeEdit", "#AnimeCommunity", "#Otaku"] : text.includes("game") || text.includes("gaming") ? ["#Gaming", "#Gamer", "#Gameplay", "#GamingCommunity"] : text.includes("fashion") || text.includes("style") ? ["#Fashion", "#StyleInspo", "#OOTD", "#TrendingStyle"] : text.includes("business") || text.includes("brand") ? ["#SmallBusiness", "#Entrepreneur", "#BrandBuilding", "#BusinessTips"] : ["#FYP", "#ForYouPage", "#Viral", "#GoViral", "#Trending", "#ExplorePage"]; })();
-  const warnings = selected.flatMap(platform => { const list: string[] = []; if (activeCaption(platform).length > platformRules[platform].limit) list.push(`${platform}: caption exceeds ${platformRules[platform].limit.toLocaleString()} characters.`); if (platform === "Instagram" && media.length === 0) list.push("Instagram: add an image or video."); if (["TikTok", "YouTube"].includes(platform) && !media.some(m => m.kind === "video")) list.push(`${platform}: a video is required.`); if (platform === "YouTube" && !title.trim()) list.push("YouTube: add a video title."); return list; });
+  const warnings = selected.flatMap(platform => { const list: string[] = []; if (activeCaption(platform).length > platformRules[platform].limit) list.push(`${platform}: caption exceeds ${platformRules[platform].limit.toLocaleString()} characters.`); if (platform === "Instagram" && media.length === 0) list.push("Instagram: add an image or video."); if (platform === "YouTube" && !media.some(m => m.kind === "video")) list.push(`${platform}: a video is required.`); if (platform === "YouTube" && !title.trim()) list.push("YouTube: add a video title."); return list; });
   async function persistMediaForPost(token: string) {
     const authHeaders = { Authorization: `Bearer ${token}` };
     const mediaResponse = await fetch("/api/media", { headers: authHeaders, cache: "no-store" });

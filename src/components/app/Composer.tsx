@@ -89,6 +89,33 @@ export default function ComposerPage() {
   const hashtagSuggestions = (() => { const text = `${caption} ${title}`.toLowerCase(); return text.includes("anime") ? ["#Anime", "#AnimeEdit", "#AnimeCommunity", "#Otaku"] : text.includes("game") || text.includes("gaming") ? ["#Gaming", "#Gamer", "#Gameplay", "#GamingCommunity"] : text.includes("fashion") || text.includes("style") ? ["#Fashion", "#StyleInspo", "#OOTD", "#TrendingStyle"] : text.includes("business") || text.includes("brand") ? ["#SmallBusiness", "#Entrepreneur", "#BrandBuilding", "#BusinessTips"] : ["#FYP", "#ForYouPage", "#Viral", "#GoViral", "#Trending", "#ExplorePage"]; })();
   const warnings = selected.flatMap(platform => { const list: string[] = []; if (activeCaption(platform).length > platformRules[platform].limit) list.push(`${platform}: caption exceeds ${platformRules[platform].limit.toLocaleString()} characters.`); if (platform === "Instagram" && media.length === 0) list.push("Instagram: add an image or video."); if (["TikTok", "YouTube"].includes(platform) && !media.some(m => m.kind === "video")) list.push(`${platform}: a video is required.`); if (platform === "YouTube" && !title.trim()) list.push("YouTube: add a video title."); return list; });
   function saveDraft() { if (!(captionMode === "general" ? caption.trim() : selected.some(platform => (platformCaptions[platform] ?? "").trim())) && !media.length) { toast("Nothing to save yet", "Add a caption or media to prepare a draft.", "error"); return; } setLocalStatus("Draft storage is not connected yet."); toast("Draft saving is not available yet", "Your content has not been saved. Draft storage will be enabled with the publishing backend.", "info"); }
+  async function prepareInstagramJpeg(file: File): Promise<File> {
+    if (file.type === "image/jpeg") return file;
+    if (!file.type.startsWith("image/")) throw new Error("Choose a supported image file.");
+    let bitmap: ImageBitmap | null = null;
+    try {
+      bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+      const canvas = document.createElement("canvas");
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Your browser could not prepare this image.");
+      // JPEG has no transparency; use white behind transparent PNG/WebP pixels.
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(bitmap, 0, 0);
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob(value => value ? resolve(value) : reject(new Error("Image conversion failed. Try another image.")), "image/jpeg", 0.92);
+      });
+      return new File([blob], file.name.replace(/\\.[^.]+$/, "") + ".jpg", { type: "image/jpeg", lastModified: Date.now() });
+    } catch (error) {
+      if (error instanceof Error && error.message) throw error;
+      throw new Error("PostMax could not convert this image to JPEG. Try exporting it as JPEG and upload again.");
+    } finally {
+      bitmap?.close();
+    }
+  }
+
   async function publishInstagram() {
     if (publishBusy) return;
     if (selected.length !== 1 || selected[0] !== "Instagram") {
@@ -100,10 +127,6 @@ export default function ComposerPage() {
       return;
     }
     const item = media[0];
-    if (item.kind === "image" && item.file && item.file.type !== "image/jpeg") {
-      toast("JPEG required", "Instagram's publishing API requires JPEG images. Export this image as a JPEG and try again.", "error");
-      return;
-    }
     if (item.kind === "video" && item.file && item.file.type !== "video/mp4") {
       toast("MP4 required", "For this first publishing release, upload an MP4 video.", "error");
       return;
@@ -123,6 +146,18 @@ export default function ComposerPage() {
       const workspaceId = mediaData.workspaceId;
       let mediaUrl = item.file ? "" : item.url;
       if (item.file) {
+        const uploadFile = item.kind === "image" ? await prepareInstagramJpeg(item.file) : item.file;
+        if (item.kind === "image" && uploadFile.size > 8 * 1024 * 1024) {
+          throw new Error("Instagram feed images must be 8 MB or smaller after JPEG conversion. Choose a smaller image.");
+        }
+        if (item.kind === "image") {
+          const imageBitmap = await createImageBitmap(uploadFile);
+          const ratio = imageBitmap.width / imageBitmap.height;
+          imageBitmap.close();
+          if (ratio < 0.8 || ratio > 1.91) {
+            throw new Error("Instagram feed images must have an aspect ratio between 4:5 and 1.91:1. Crop the image and try again.");
+          }
+        }
         const signatureResponse = await fetch("/api/media/composer-upload", {
           method: "POST", headers: { ...authHeaders, "Content-Type": "application/json" },
           body: JSON.stringify({ workspaceId, resourceType: item.kind }),
@@ -131,7 +166,7 @@ export default function ComposerPage() {
         if (!signatureResponse.ok) throw new Error(signature.error || "Cloudinary upload could not be prepared.");
         const form = new FormData();
         for (const [key, value] of Object.entries(signature.params || {})) form.append(key, String(value));
-        form.append("file", item.file);
+        form.append("file", uploadFile);
         const uploadResponse = await fetch(signature.uploadUrl, { method: "POST", body: form });
         const uploaded = await uploadResponse.json().catch(() => ({}));
         if (!uploadResponse.ok || typeof uploaded.secure_url !== "string") throw new Error(uploaded.error?.message || "Media upload to Cloudinary failed.");

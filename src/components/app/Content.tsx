@@ -13,61 +13,84 @@ export function ContentListPage({ type }: { type: "scheduled" | "drafts" | "publ
   const [items, setItems] = useState<Post[]>([]);
   const [query, setQuery] = useState("");
   const [platform, setPlatform] = useState("All platforms");
-  const [loading, setLoading] = useState(type === "published");
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [deleting, setDeleting] = useState("");
   const title = type === "scheduled" ? "Scheduled posts" : type === "drafts" ? "Drafts" : "Published posts";
 
-  async function loadPublished() {
-    if (type !== "published") return;
+  async function loadItems() {
     setLoading(true); setError("");
     try {
       const user = getFirebaseAuth().currentUser;
-      if (!user) throw new Error("Sign in again to load your published posts.");
+      if (!user) throw new Error("Sign in again to load your workspace content.");
       const token = await user.getIdToken();
       const profileResponse = await fetch("/api/profile", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
       const profile = await profileResponse.json().catch(() => ({}));
       if (!profileResponse.ok) throw new Error(profile.error || "Could not identify your active workspace.");
       const workspaceId = profile.profile?.defaultWorkspaceId;
       if (typeof workspaceId !== "string" || !workspaceId) throw new Error("No active workspace was found.");
-      const response = await fetch(`/api/social/instagram/published?workspaceId=${encodeURIComponent(workspaceId)}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+      const endpoint = type === "published"
+        ? `/api/social/instagram/published?workspaceId=${encodeURIComponent(workspaceId)}`
+        : `/api/content?workspaceId=${encodeURIComponent(workspaceId)}&status=${type === "drafts" ? "draft" : "scheduled"}`;
+      const response = await fetch(endpoint, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || "Could not load published posts.");
+      if (!response.ok) throw new Error(result.error || "Could not load your content.");
       setItems((result.posts || []).map((item: any) => {
-        const date = item.publishedAt ? new Date(item.publishedAt) : new Date();
+        const date = new Date(item.publishedAt || item.scheduledAt || item.updatedAt || item.createdAt || Date.now());
+        const platforms = (Array.isArray(item.platforms) && item.platforms.length ? item.platforms : item.platform === "Instagram" ? ["Instagram"] : []) as Platform[];
         return {
           id: item.id,
-          title: item.caption?.trim()?.slice(0, 72) || "Instagram post",
+          title: item.title || item.caption?.trim()?.slice(0, 72) || (type === "published" ? "Instagram post" : "Untitled post"),
           caption: item.caption || "",
-          platforms: ["Instagram"] as Platform[],
-          status: "Published" as const,
-          date: date.toLocaleDateString(),
+          platforms,
+          status: (type === "published" ? "Published" : type === "drafts" ? "Draft" : "Scheduled") as Post["status"],
+          date: type === "scheduled" ? date.toISOString().slice(0, 10) : date.toLocaleDateString(),
           time: date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
           image: item.mediaUrls?.[0] || "",
           author: "You",
         };
       }));
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "Published posts could not be loaded.";
-      setError(message); toast("Published posts unavailable", message, "error");
+      const message = cause instanceof Error ? cause.message : "Workspace content could not be loaded.";
+      setError(message); toast("Content unavailable", message, "error");
     } finally { setLoading(false); }
   }
 
+  async function deleteItem(postId: string) {
+    try {
+      setDeleting(postId);
+      const user = getFirebaseAuth().currentUser;
+      if (!user) throw new Error("Sign in again to manage workspace content.");
+      const token = await user.getIdToken();
+      const profileResponse = await fetch("/api/profile", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+      const profile = await profileResponse.json().catch(() => ({}));
+      const workspaceId = profile.profile?.defaultWorkspaceId;
+      if (!profileResponse.ok || typeof workspaceId !== "string") throw new Error(profile.error || "Could not identify your workspace.");
+      const response = await fetch(`/api/content?workspaceId=${encodeURIComponent(workspaceId)}&postId=${encodeURIComponent(postId)}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Post could not be deleted.");
+      setItems(current => current.filter(item => item.id !== postId));
+      toast("Post deleted", "The item was removed from this workspace.", "success");
+    } catch (cause) {
+      toast("Could not delete post", cause instanceof Error ? cause.message : "Please try again.", "error");
+    } finally { setDeleting(""); }
+  }
+
   useEffect(() => {
-    if (type !== "published") return;
-    void loadPublished();
-    const refresh = () => { void loadPublished(); };
+    void loadItems();
+    const refresh = () => { void loadItems(); };
     window.addEventListener("postmax:workspace-changed", refresh);
     return () => window.removeEventListener("postmax:workspace-changed", refresh);
   }, [type]);
 
   const visible = items.filter(post => (platform === "All platforms" || post.platforms.includes(platform as Platform)) && `${post.title} ${post.caption}`.toLowerCase().includes(query.toLowerCase()));
   return <div>
-    <PageHeading eyebrow="YOUR CONTENT" title={title} description={type === "published" ? "A record of posts successfully published through PostMax." : type === "scheduled" ? "Your scheduled publishing queue." : "Posts saved to finish later."} action={<Link href="/app/create" className="btn btn-primary"><Plus size={15}/> Create post</Link>}/>
+    <PageHeading eyebrow="YOUR CONTENT" title={title} description={type === "published" ? "A record of posts successfully published through PostMax." : type === "scheduled" ? "Posts saved to your scheduled queue. Automatic publishing depends on an enabled delivery worker." : "Drafts saved to this workspace so you can return to them later."} action={<Link href="/app/create" className="btn btn-primary"><Plus size={15}/> Create post</Link>}/>
     <div className="panel mt-5 p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-2"><div className="input-icon-wrap min-w-[190px] flex-1"><Search size={15}/><input className="input" placeholder="Search posts..." aria-label="Search posts" value={query} onChange={e => setQuery(e.target.value)}/></div><select className="select !w-auto" aria-label="Filter posts by platform" value={platform} onChange={e => setPlatform(e.target.value)}><option>All platforms</option>{(["Instagram", "TikTok", "Facebook", "YouTube", "LinkedIn", "X"] as Platform[]).map(p => <option key={p}>{p}</option>)}</select></div>
       <div className="mt-4 border-t border-border pt-4 text-[11px] font-semibold text-muted">{loading ? "Loading…" : `${visible.length} ${visible.length === 1 ? "post" : "posts"}`}</div>
-      {error && <div role="alert" className="mt-3 rounded-lg border border-[#d8a36b]/40 bg-[#d8a36b]/10 p-3 text-[11px]">{error}<button type="button" className="ml-2 font-bold text-brand" onClick={() => loadPublished()}>Try again</button></div>}
-      {loading ? <p className="py-12 text-center text-[11px] text-muted">Loading your workspace content…</p> : visible.length ? <div className="mt-2 divide-y divide-[var(--line)]">{visible.map(post => <div key={post.id} className="flex flex-wrap items-center gap-3 py-3"><div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-[var(--surface-alt)]">{post.image ? <img src={post.image} alt="" className="h-full w-full object-cover"/> : null}</div><div className="min-w-0 flex-1"><p className="truncate text-[12px] font-extrabold">{post.title}</p><p className="mt-1 line-clamp-1 text-[10px] text-muted">{post.caption}</p><p className="mt-1 text-[10px] text-muted">{post.date} · {post.time}</p></div><PlatformStack platforms={post.platforms}/><Badge tone="green">{post.status}</Badge></div>)}</div> : <EmptyState icon={FilePenLine} title={type === "published" ? "No PostMax publications yet" : type === "scheduled" ? "No scheduled posts yet" : "No saved drafts yet"} description={type === "published" ? "Posts published through a connected PostMax channel will appear here. Posts published directly in Instagram before connecting PostMax are not automatically imported into this history." : "This workspace does not have any saved items in this section yet."} action={<Link href="/app/create" className="btn btn-primary">Create post</Link>}/>}
+      {error && <div role="alert" className="mt-3 rounded-lg border border-[#d8a36b]/40 bg-[#d8a36b]/10 p-3 text-[11px]">{error}<button type="button" className="ml-2 font-bold text-brand" onClick={() => loadItems()}>Try again</button></div>}
+      {loading ? <p className="py-12 text-center text-[11px] text-muted">Loading your workspace content…</p> : visible.length ? <div className="mt-2 divide-y divide-[var(--line)]">{visible.map(post => <div key={post.id} className="flex flex-wrap items-center gap-3 py-3"><div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-[var(--surface-alt)]">{post.image ? <img src={post.image} alt="" className="h-full w-full object-cover"/> : null}</div><div className="min-w-0 flex-1"><p className="truncate text-[12px] font-extrabold">{post.title}</p><p className="mt-1 line-clamp-1 text-[10px] text-muted">{post.caption}</p><p className="mt-1 text-[10px] text-muted">{post.date} · {post.time}</p></div><PlatformStack platforms={post.platforms}/><Badge tone={post.status === "Published" ? "green" : post.status === "Scheduled" ? "blue" : "neutral"}>{post.status}</Badge>{type !== "published" && <button type="button" className="btn btn-outline btn-sm" disabled={deleting === post.id} onClick={() => deleteItem(post.id)}><Trash2 size={12}/>{deleting === post.id ? "Deleting…" : "Delete"}</button>}</div>)}</div> : <EmptyState icon={FilePenLine} title={type === "published" ? "No PostMax publications yet" : type === "scheduled" ? "No scheduled posts yet" : "No saved drafts yet"} description={type === "published" ? "Posts published through a connected PostMax channel will appear here. Posts published directly in Instagram before connecting PostMax are imported when Meta makes them available." : "Save a draft or schedule a post from Composer. It will be stored in this workspace."} action={<Link href="/app/create" className="btn btn-primary">Create post</Link>}/>}
     </div>
   </div>;
 }

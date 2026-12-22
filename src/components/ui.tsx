@@ -9,8 +9,8 @@ export function Brand({ href = "/", compact = false, label = "POSTMAX" }: { href
   return <Link href={href} className="brand" aria-label="PostMax home"><span className="brand-symbol" aria-hidden="true"><i /><i /><i /><i /></span>{!compact && <span>{label.toUpperCase()}<span className="brand-period">.</span></span>}</Link>;
 }
 
-const platformIcons: Partial<Record<Platform, LucideIcon>> = { Instagram: Camera, YouTube: Play, TikTok: Music2 };
-const platformColors: Record<Platform, string> = { Instagram: "#CA6D81", TikTok: "#1C3531", YouTube: "#D66158" };
+const platformIcons: Partial<Record<Platform, LucideIcon>> = { Instagram: Camera, YouTube: Play, LinkedIn: Linkedin };
+const platformColors: Record<Platform, string> = { Instagram: "#CA6D81", YouTube: "#D66158", LinkedIn: "#0A66C2" };
 export function PlatformIcon({ platform, size = 17, color, className = "" }: { platform: Platform; size?: number; color?: boolean; className?: string }) {
   const Icon = platformIcons[platform];
   return <span className={`platform-icon ${className}`} style={color ? { color: platformColors[platform] } : undefined} aria-label={platform} title={platform}>{Icon ? <Icon size={size} strokeWidth={2} /> : <span style={{ fontWeight: 800, fontSize: size * .84, lineHeight: 1 }}>𝕏</span>}</span>;

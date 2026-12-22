@@ -139,17 +139,26 @@ export default function ComposerPage() {
       toast("Review destination checks", warnings.join(" "), "error");
       return;
     }
+    setPublishNotice(null);
+    setPublishMessage("");
+    setPublishProgress(2);
+    setPublishStep("Preparing your post…");
     setPublishBusy(true);
     try {
       const user = getFirebaseAuth().currentUser;
       if (!user) throw new Error("Sign in again before publishing.");
       const authHeaders = { Authorization: `Bearer ${await user.getIdToken()}` };
+      setPublishProgress(5);
+      setPublishStep("Connecting to your PostMax workspace…");
       const mediaResponse = await fetch("/api/media", { headers: authHeaders, cache: "no-store" });
       const mediaData = await mediaResponse.json().catch(() => ({}));
       if (!mediaResponse.ok || typeof mediaData.workspaceId !== "string") throw new Error(mediaData.error || "Could not identify your active workspace.");
       const workspaceId = mediaData.workspaceId;
       const mediaUrls: string[] = [];
-      for (const item of media) {
+      for (let mediaIndex = 0; mediaIndex < media.length; mediaIndex++) {
+        const item = media[mediaIndex];
+        setPublishStep(item.kind === "image" ? `Preparing image ${mediaIndex + 1} of ${media.length}…` : "Preparing your video…");
+        setPublishProgress(8 + Math.round((mediaIndex / media.length) * 52));
         let mediaUrl = item.kind === "image" && !item.file ? item.url.replace("/upload/", "/upload/f_jpg,q_90/") : item.url;
         if (item.file) {
           const uploadFile = item.kind === "image" ? await prepareInstagramJpeg(item.file) : item.file;
@@ -160,6 +169,7 @@ export default function ComposerPage() {
             imageBitmap.close();
             if (ratio < 0.8 || ratio > 1.91) throw new Error(`${item.name}: Instagram feed images must have an aspect ratio between 4:5 and 1.91:1.`);
           }
+          setPublishStep(`Uploading ${item.name}…`);
           const signatureResponse = await fetch("/api/media/composer-upload", {
             method: "POST", headers: { ...authHeaders, "Content-Type": "application/json" },
             body: JSON.stringify({ workspaceId, resourceType: item.kind }),
@@ -175,18 +185,30 @@ export default function ComposerPage() {
           mediaUrl = uploaded.secure_url;
         }
         mediaUrls.push(mediaUrl);
+        setPublishProgress(8 + Math.round(((mediaIndex + 1) / media.length) * 52));
       }
+      setPublishProgress(65);
+      setPublishStep(media.length > 1 ? "Building your Instagram carousel…" : "Sending your post to Instagram…");
       const publishResponse = await fetch("/api/social/instagram/publish", {
         method: "POST", headers: { ...authHeaders, "Content-Type": "application/json" },
         body: JSON.stringify({ workspaceId, caption: activeCaption("Instagram"), mediaUrls, mediaType: itemKind }),
       });
+      setPublishProgress(82);
+      setPublishStep("Instagram is processing your media and publishing your post…");
       const result = await publishResponse.json().catch(() => ({}));
       if (!publishResponse.ok) throw new Error(result.error || "Instagram could not publish this post.");
+      setPublishProgress(100);
+      setPublishStep("Published successfully");
+      setPublishNotice("success");
+      setPublishMessage(result.username ? `Your post is now live on @${result.username}.` : "Instagram confirmed that your post is live.");
       setPublishOpen(false);
       setLocalStatus("Published to Instagram successfully.");
       toast("Published to Instagram", result.username ? `Your post is live on @${result.username}.` : "Instagram confirmed your post is live.", "success");
     } catch (error) {
       const message = error instanceof Error ? error.message : "Instagram publishing failed.";
+      setPublishNotice("error");
+      setPublishStep("Publishing failed");
+      setPublishMessage(message);
       toast("Publishing failed", message, "error");
     } finally {
       setPublishBusy(false);

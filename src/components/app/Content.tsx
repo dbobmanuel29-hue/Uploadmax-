@@ -10,11 +10,67 @@ import { posts as initialPosts } from "@/lib/demo-data";
 import type { Platform, Post } from "@/lib/types";
 
 export function ContentListPage({ type }: { type: "scheduled" | "drafts" | "published" }) {
-  const { toast } = useToast(); const [items, setItems] = useState<Post[]>(initialPosts); const [query, setQuery] = useState(""); const [platform, setPlatform] = useState("All platforms"); const [detail, setDetail] = useState<Post | null>(null); const [deleteId, setDeleteId] = useState<string | null>(null); const [view, setView] = useState("List");
+  const { toast } = useToast();
+  const [items, setItems] = useState<Post[]>([]);
+  const [query, setQuery] = useState("");
+  const [platform, setPlatform] = useState("All platforms");
+  const [loading, setLoading] = useState(type === "published");
+  const [error, setError] = useState("");
   const title = type === "scheduled" ? "Scheduled posts" : type === "drafts" ? "Drafts" : "Published posts";
-  const status = type === "scheduled" ? "Scheduled" : type === "drafts" ? "Draft" : "Published";
-  const visible = items.filter(p => p.status === status && (platform === "All platforms" || p.platforms.includes(platform as Platform)) && `${p.title} ${p.caption}`.toLowerCase().includes(query.toLowerCase()));
-  return <div><PageHeading eyebrow="YOUR CONTENT" title={title} description={type === "scheduled" ? "Everything lined up for what’s next." : type === "drafts" ? "Good ideas are worth coming back to." : "The stories you’ve already put out into the world."} action={<Link href="/app/create" className="btn btn-primary"><Plus size={15}/> Create post</Link>}/><div className="panel mt-5 p-4 sm:p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div className="flex flex-wrap gap-2"><div className="input-icon-wrap min-w-[190px]"><Search size={15}/><input className="input" placeholder="Search posts..." aria-label="Search posts" value={query} onChange={e => setQuery(e.target.value)}/></div><select className="select !w-auto" aria-label="Filter posts by platform" value={platform} onChange={e => setPlatform(e.target.value)}><option>All platforms</option>{(["Instagram", "TikTok", "Facebook", "YouTube", "LinkedIn", "X"] as Platform[]).map(p => <option key={p}>{p}</option>)}</select></div><div className="segmented"><button type="button" className={view === "List" ? "active" : ""} onClick={() => setView("List")}>List</button><button type="button" className={view === "Grid" ? "active" : ""} onClick={() => setView("Grid")}>Grid</button></div></div><div className="mt-4 border-t border-border pt-4 text-[11px] font-semibold text-muted">{visible.length} {visible.length === 1 ? "post" : "posts"}</div>{visible.length === 0 ? <EmptyState icon={FilePenLine} title="No posts found" description="Try another filter or start creating something new." action={<Link href="/app/create" className="btn btn-primary">Create post</Link>}/> : view === "Grid" ? <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{visible.map(post => <button type="button" key={post.id} onClick={() => setDetail(post)} className="overflow-hidden rounded-xl border border-border text-left transition hover:shadow-md"><img src={post.image} alt="" className="h-[175px] w-full object-cover"/><div className="p-4"><div className="flex items-center justify-between"><Badge tone={statusTone(post.status)}>{post.status}</Badge><PlatformStack platforms={post.platforms}/></div><h3 className="mt-3 truncate text-[13px] font-bold">{post.title}</h3><p className="mt-2 line-clamp-2 text-[11px] leading-relaxed text-muted">{post.caption}</p><p className="mt-3 text-[10px] text-muted">{post.date} · {post.time}</p></div></button>)}</div> : <div className="mt-2 space-y-0">{visible.map(post => <div key={post.id} className="list-row gap-3"><img src={post.image} alt="" className="h-[55px] w-[55px] shrink-0 rounded-lg object-cover"/><div className="min-w-0 flex-1"><p className="truncate text-[12px] font-extrabold">{post.title}</p><p className="mt-1 truncate text-[10px] text-muted">{post.caption}</p><div className="mt-1.5 flex items-center gap-2 text-[10px] text-muted"><PlatformStack platforms={post.platforms}/><span>{post.date} · {post.time}</span></div></div><Badge tone={statusTone(post.status)}>{post.status}</Badge>{post.engagement && <span className="hidden text-[11px] font-bold text-[#4a875e] md:block">{post.engagement} eng.</span>}<button type="button" className="btn btn-outline btn-sm" onClick={() => setDetail(post)}>View</button><button type="button" className="icon-btn !h-8 !w-8" aria-label={`Remove ${post.title} from preview`} onClick={() => setDeleteId(post.id)}><Trash2 size={15}/></button></div>)}</div>}</div><Modal open={!!detail} onClose={() => setDetail(null)} title="Post details" description="Illustrative content preview.">{detail && <><img src={detail.image} alt="" className="h-[185px] w-full rounded-lg object-cover"/><div className="mt-4 flex items-center justify-between"><Badge tone={statusTone(detail.status)}>{detail.status}</Badge><PlatformStack platforms={detail.platforms}/></div><h3 className="mt-3 text-[17px] font-extrabold">{detail.title}</h3><p className="mt-2 text-[12px] leading-relaxed text-muted">{detail.caption}</p><div className="mt-4 grid grid-cols-2 gap-3 rounded-lg bg-[var(--surface-alt)] p-3 text-[11px]"><span><b className="block">Date &amp; time</b><span className="text-muted">{detail.date} · {detail.time}</span></span><span><b className="block">Created by</b><span className="text-muted">{detail.author}</span></span></div><div className="mt-5 flex flex-wrap justify-end gap-2"><button type="button" className="btn btn-outline" onClick={() => { setDeleteId(detail.id); setDetail(null); }}>Remove from view</button><Link href={type === "scheduled" ? "/app/calendar" : "/app/create"} className="btn btn-primary">{type === "scheduled" ? "See calendar" : "Create similar post"} <ArrowRight size={14}/></Link></div></>}</Modal><ConfirmDialog open={!!deleteId} onClose={() => setDeleteId(null)} title="Remove sample post?" description="This only removes the post from your current browser view. Nothing is deleted remotely." confirmText="Remove from view" destructive onConfirm={() => { setItems(current => current.filter(p => p.id !== deleteId)); toast("Removed from preview", "No remote content was changed.", "info"); setDeleteId(null); }}/></div>;
+
+  async function loadPublished() {
+    if (type !== "published") return;
+    setLoading(true); setError("");
+    try {
+      const user = getFirebaseAuth().currentUser;
+      if (!user) throw new Error("Sign in again to load your published posts.");
+      const token = await user.getIdToken();
+      const profileResponse = await fetch("/api/profile", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+      const profile = await profileResponse.json().catch(() => ({}));
+      if (!profileResponse.ok) throw new Error(profile.error || "Could not identify your active workspace.");
+      const workspaceId = profile.profile?.defaultWorkspaceId;
+      if (typeof workspaceId !== "string" || !workspaceId) throw new Error("No active workspace was found.");
+      const response = await fetch(`/api/social/instagram/published?workspaceId=${encodeURIComponent(workspaceId)}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Could not load published posts.");
+      setItems((result.posts || []).map((item: any) => {
+        const date = item.publishedAt ? new Date(item.publishedAt) : new Date();
+        return {
+          id: item.id,
+          title: item.caption?.trim()?.slice(0, 72) || "Instagram post",
+          caption: item.caption || "",
+          platforms: ["Instagram"] as Platform[],
+          status: "Published" as const,
+          date: date.toLocaleDateString(),
+          time: date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          image: item.mediaUrls?.[0] || "",
+          author: "You",
+        };
+      }));
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Published posts could not be loaded.";
+      setError(message); toast("Published posts unavailable", message, "error");
+    } finally { setLoading(false); }
+  }
+
+  useEffect(() => {
+    if (type !== "published") return;
+    void loadPublished();
+    const refresh = () => { void loadPublished(); };
+    window.addEventListener("postmax:workspace-changed", refresh);
+    return () => window.removeEventListener("postmax:workspace-changed", refresh);
+  }, [type]);
+
+  const visible = items.filter(post => (platform === "All platforms" || post.platforms.includes(platform as Platform)) && `${post.title} ${post.caption}`.toLowerCase().includes(query.toLowerCase()));
+  return <div>
+    <PageHeading eyebrow="YOUR CONTENT" title={title} description={type === "published" ? "A record of posts successfully published through PostMax." : type === "scheduled" ? "Your scheduled publishing queue." : "Posts saved to finish later."} action={<Link href="/app/create" className="btn btn-primary"><Plus size={15}/> Create post</Link>}/>
+    <div className="panel mt-5 p-4 sm:p-5">
+      <div className="flex flex-wrap items-center gap-2"><div className="input-icon-wrap min-w-[190px] flex-1"><Search size={15}/><input className="input" placeholder="Search posts..." aria-label="Search posts" value={query} onChange={e => setQuery(e.target.value)}/></div><select className="select !w-auto" aria-label="Filter posts by platform" value={platform} onChange={e => setPlatform(e.target.value)}><option>All platforms</option>{(["Instagram", "TikTok", "Facebook", "YouTube", "LinkedIn", "X"] as Platform[]).map(p => <option key={p}>{p}</option>)}</select></div>
+      <div className="mt-4 border-t border-border pt-4 text-[11px] font-semibold text-muted">{loading ? "Loading…" : `${visible.length} ${visible.length === 1 ? "post" : "posts"}`}</div>
+      {error && <div role="alert" className="mt-3 rounded-lg border border-[#d8a36b]/40 bg-[#d8a36b]/10 p-3 text-[11px]">{error}<button type="button" className="ml-2 font-bold text-brand" onClick={() => loadPublished()}>Try again</button></div>}
+      {loading ? <p className="py-12 text-center text-[11px] text-muted">Loading your workspace content…</p> : visible.length ? <div className="mt-2 divide-y divide-[var(--line)]">{visible.map(post => <div key={post.id} className="flex flex-wrap items-center gap-3 py-3"><div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-[var(--surface-alt)]">{post.image ? <img src={post.image} alt="" className="h-full w-full object-cover"/> : null}</div><div className="min-w-0 flex-1"><p className="truncate text-[12px] font-extrabold">{post.title}</p><p className="mt-1 line-clamp-1 text-[10px] text-muted">{post.caption}</p><p className="mt-1 text-[10px] text-muted">{post.date} · {post.time}</p></div><PlatformStack platforms={post.platforms}/><Badge tone="green">{post.status}</Badge></div>)}</div> : <EmptyState icon={FilePenLine} title={type === "published" ? "No PostMax publications yet" : type === "scheduled" ? "No scheduled posts yet" : "No saved drafts yet"} description={type === "published" ? "Posts published through a connected PostMax channel will appear here. Posts published directly in Instagram before connecting PostMax are not automatically imported into this history." : "This workspace does not have any saved items in this section yet."} action={<Link href="/app/create" className="btn btn-primary">Create post</Link>}/>}
+    </div>
+  </div>;
 }
 
 export function AccountsPage() {

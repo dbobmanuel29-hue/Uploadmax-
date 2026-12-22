@@ -52,7 +52,7 @@ export async function POST(request: Request) {
     const postId = typeof body.postId === "string" ? body.postId.trim() : "";
     let sourcePostRef: FirebaseFirestore.DocumentReference | null = null;
     let caption = typeof body.caption === "string" ? body.caption.trim() : "";
-    let mediaType = body.mediaType === "video" ? "video" : body.mediaType === "image" ? "image" : "";
+    let mediaType: "image" | "video" | "" = body.mediaType === "video" ? "video" : body.mediaType === "image" ? "image" : "";
     let mediaUrls = Array.isArray(body.mediaUrls) && body.mediaUrls.every((value: unknown) => typeof value === "string")
       ? body.mediaUrls as string[] : [];
     if (postId) {

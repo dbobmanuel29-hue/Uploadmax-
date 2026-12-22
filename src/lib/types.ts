@@ -1,4 +1,4 @@
-export type Platform = "Instagram" | "TikTok" | "Facebook" | "WhatsApp" | "YouTube" | "LinkedIn" | "X";
+export type Platform = "Instagram" | "TikTok" | "YouTube";
 export type PostStatus = "Scheduled" | "Draft" | "Published" | "Needs approval";
 export type MediaKind = "image" | "video";
 export type AdminRole = "Super Admin" | "Admin" | "Support Agent" | "Moderator";

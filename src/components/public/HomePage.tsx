@@ -21,10 +21,8 @@ function PlatformMark({ name }: { name: PlatformName }) {
   const common = { width: 25, height: 25, viewBox: "0 0 24 24", fill: "none", "aria-hidden": true as const };
   if (name === "Instagram") return <svg {...common}><rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" strokeWidth="2"/><circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="2"/><circle cx="17.5" cy="6.8" r="1.2" fill="currentColor"/></svg>;
   if (name === "TikTok") return <svg {...common}><path d="M14 3v11.2a4.2 4.2 0 1 1-3.4-4.1" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"/><path d="M14 3c.5 3.1 2.3 5 5 5.5" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"/></svg>;
-  if (name === "Facebook") return <svg {...common}><path fill="currentColor" d="M13.5 21v-8h2.7l.4-3.1h-3.1V8c0-.9.3-1.5 1.6-1.5h1.7V3.7c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2H7.3V13h2.8v8h3.4Z"/></svg>;
   if (name === "YouTube") return <svg {...common}><path d="M21 7.2a2.5 2.5 0 0 0-1.8-1.8C17.6 5 12 5 12 5s-5.6 0-7.2.4A2.5 2.5 0 0 0 3 7.2 26 26 0 0 0 2.6 12c0 1.6.1 3.2.4 4.8a2.5 2.5 0 0 0 1.8 1.8C6.4 19 12 19 12 19s5.6 0 7.2-.4a2.5 2.5 0 0 0 1.8-1.8c.3-1.6.4-3.2.4-4.8s-.1-3.2-.4-4.8Z" fill="currentColor"/><path d="m10 15.3 5.2-3.3L10 8.7v6.6Z" fill="var(--surface)"/></svg>;
-  if (name === "LinkedIn") return <svg {...common}><path fill="currentColor" d="M5.2 8.4a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6ZM3.6 10h3.2v10H3.6zM9 10h3.1v1.4h.1a3.4 3.4 0 0 1 3-1.7c3.2 0 3.8 2.1 3.8 4.8V20h-3.2v-4.9c0-1.2 0-2.7-1.7-2.7s-1.9 1.3-1.9 2.6V20H9z"/></svg>;
-  return <svg {...common}><path d="M5 4 19 20M19 4 5 20" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"/></svg>;
+  return <svg {...common}><path d="M21 7.2a2.5 2.5 0 0 0-1.8-1.8C17.6 5 12 5 12 5s-5.6 0-7.2.4A2.5 2.5 0 0 0 3 7.2 26 26 0 0 0 2.6 12c0 1.6.1 3.2.4 4.8a2.5 2.5 0 0 0 1.8 1.8C6.4 19 12 19 12 19s5.6 0 7.2-.4a2.5 2.5 0 0 0 1.8-1.8c.3-1.6.4-3.2.4-4.8s-.1-3.2-.4-4.8Z" fill="currentColor"/><path d="m10 15.3 5.2-3.3L10 8.7v6.6Z" fill="var(--surface)"/></svg>;
 }
 
 export default function HomePage() {

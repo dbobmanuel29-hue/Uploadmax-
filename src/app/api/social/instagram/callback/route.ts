@@ -89,7 +89,7 @@ export async function GET(request: Request) {
         updatedAt: FieldValue.serverTimestamp(),
         availableAccounts,
         assetDiscoveryStatus,
-        permissionsRequested: ["instagram_basic", "instagram_content_publish", "instagram_manage_comments", "instagram_manage_messages", "instagram_manage_insights"],
+        permissionsRequested: ["instagram_basic", "instagram_content_publish", "instagram_manage_comments", "instagram_manage_messages", "instagram_manage_insights", "pages_read_engagement", "pages_show_list"],
       }, { merge: true });
       transaction.update(stateRef, { used: true, usedAt: FieldValue.serverTimestamp() });
     });

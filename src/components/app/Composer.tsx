@@ -183,6 +183,31 @@ export default function ComposerPage() {
           const uploaded = await uploadResponse.json().catch(() => ({}));
           if (!uploadResponse.ok || typeof uploaded.secure_url !== "string") throw new Error(uploaded.error?.message || `Upload failed for ${item.name}.`);
           mediaUrl = uploaded.secure_url;
+          // Index Composer uploads in the same private workspace library used by the Library page.
+          try {
+            const savedResponse = await fetch("/api/media", {
+              method: "POST",
+              headers: { ...authHeaders, "Content-Type": "application/json" },
+              body: JSON.stringify({
+                name: item.name,
+                secureUrl: uploaded.secure_url,
+                publicId: uploaded.public_id,
+                resourceType: uploaded.resource_type,
+                bytes: uploaded.bytes,
+                format: uploaded.format,
+                mime: uploadFile.type,
+                width: uploaded.width,
+                height: uploaded.height,
+                duration: uploaded.duration,
+                version: uploaded.version,
+                signature: uploaded.signature,
+              }),
+            });
+            const saved = await savedResponse.json().catch(() => ({}));
+            if (!savedResponse.ok) console.warn("Composer upload was published but could not be indexed in Media Library:", saved.error || savedResponse.status);
+          } catch (libraryError) {
+            console.warn("Composer upload was published but Media Library indexing failed:", libraryError);
+          }
         }
         mediaUrls.push(mediaUrl);
         setPublishProgress(8 + Math.round(((mediaIndex + 1) / media.length) * 52));

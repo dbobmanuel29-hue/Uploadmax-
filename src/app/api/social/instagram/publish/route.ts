@@ -34,14 +34,32 @@ async function graphRequest(url: URL, token: string, init?: RequestInit) {
   return data;
 }
 
+async function waitForContainer(base: string, containerId: string, token: string) {
+  const statusUrl = new URL(`${base}/${encodeURIComponent(containerId)}`);
+  statusUrl.searchParams.set("fields", "status_code,status");
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const statusData = await graphRequest(statusUrl, token);
+    const status = String(statusData.status_code || "");
+    if (status === "FINISHED") return;
+    if (status === "ERROR" || status === "EXPIRED") {
+      throw new Error(typeof statusData.status === "string" ? statusData.status : "Instagram could not process this media.");
+    }
+    await new Promise(resolve => setTimeout(resolve, 5000));
+  }
+  throw new Error("Instagram is still processing this media. Please try publishing again shortly.");
+}
+
 export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => ({}));
     const workspaceId = typeof body.workspaceId === "string" ? body.workspaceId.trim() : "";
     const caption = typeof body.caption === "string" ? body.caption.trim() : "";
-    const mediaUrl = typeof body.mediaUrl === "string" ? body.mediaUrl : "";
     const mediaType = body.mediaType === "video" ? "video" : body.mediaType === "image" ? "image" : "";
-    if (!workspaceId || !mediaType || !mediaUrl) return jsonError("Choose one image or video and a workspace before publishing.", 400);
+    const mediaUrls = Array.isArray(body.mediaUrls) ? body.mediaUrls.filter((value: unknown): value is string => typeof value === "string") : [];
+    if (!workspaceId || !mediaType || !mediaUrls.length) return jsonError("Choose at least one image or one video and a workspace before publishing.", 400);
+    if (mediaUrls.length > 10) return jsonError("An Instagram post can contain up to 10 images.", 400);
+    if (mediaType === "video" && mediaUrls.length !== 1) return jsonError("A video post must contain exactly one video.", 400);
+    if (mediaType === "image" && mediaUrls.length > 1 && mediaUrls.length < 2) return jsonError("A carousel needs at least two images.", 400);
     if (caption.length > 2200) return jsonError("Instagram captions cannot exceed 2,200 characters.", 400);
 
     const { workspaceRef, user } = await requireWorkspaceRole(request, workspaceId, ["owner", "admin", "manager", "editor"]);
@@ -54,43 +72,55 @@ export async function POST(request: Request) {
     }
 
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME || "";
-    if (!cloudName || !isTrustedCloudinaryUrl(mediaUrl, cloudName, mediaType, user.uid)) {
-      return jsonError("Media must be uploaded to this PostMax Cloudinary account before Instagram can fetch it. Check Cloudinary configuration.", 503);
+    const expectedKind = mediaType;
+    if (!cloudName || mediaUrls.some((url: string) => !isTrustedCloudinaryUrl(url, cloudName, expectedKind, user.uid))) {
+      return jsonError("All media must be uploaded to this PostMax Cloudinary account before Instagram can fetch them. Check Cloudinary configuration.", 503);
     }
 
     const config = metaConfig();
     const token = decryptSocialToken(account.token);
     const base = `https://graph.facebook.com/${config.version}`;
     const igId = String(account.confirmedAccount.id);
-    const createUrl = new URL(`${base}/${encodeURIComponent(igId)}/media`);
-    const createBody = new URLSearchParams({ caption });
-    if (mediaType === "image") createBody.set("image_url", mediaUrl);
-    else {
-      createBody.set("video_url", mediaUrl);
-      createBody.set("media_type", "REELS");
-    }
-    const container = await graphRequest(createUrl, token, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: createBody });
-    if (typeof container.id !== "string") return jsonError("Meta did not return a media container ID.", 502);
+    let containerId = "";
 
-    const statusUrl = new URL(`${base}/${encodeURIComponent(container.id)}`);
-    statusUrl.searchParams.set("fields", "status_code,status");
-    let status = "";
-    for (let attempt = 0; attempt < 12; attempt++) {
-      const statusData = await graphRequest(statusUrl, token);
-      status = String(statusData.status_code || "");
-      if (status === "FINISHED") break;
-      if (status === "ERROR" || status === "EXPIRED") {
-        return jsonError(typeof statusData.status === "string" ? statusData.status : "Instagram could not process this media.", 422);
+    if (mediaType === "image" && mediaUrls.length > 1) {
+      const childIds: string[] = [];
+      for (const imageUrl of mediaUrls) {
+        const child = await graphRequest(new URL(`${base}/${encodeURIComponent(igId)}/media`), token, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ image_url: imageUrl, is_carousel_item: "true" }),
+        });
+        if (typeof child.id !== "string") throw new Error("Meta did not return an image item container ID.");
+        childIds.push(child.id);
       }
-      await new Promise(resolve => setTimeout(resolve, 5000));
+      for (const childId of childIds) await waitForContainer(base, childId, token);
+      const carousel = await graphRequest(new URL(`${base}/${encodeURIComponent(igId)}/media`), token, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ media_type: "CAROUSEL", children: childIds.join(","), caption }),
+      });
+      if (typeof carousel.id !== "string") throw new Error("Meta did not return a carousel container ID.");
+      containerId = carousel.id;
+    } else {
+      const createUrl = new URL(`${base}/${encodeURIComponent(igId)}/media`);
+      const createBody = new URLSearchParams({ caption });
+      if (mediaType === "image") createBody.set("image_url", mediaUrls[0]);
+      else {
+        createBody.set("video_url", mediaUrls[0]);
+        createBody.set("media_type", "REELS");
+      }
+      const container = await graphRequest(createUrl, token, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: createBody });
+      if (typeof container.id !== "string") throw new Error("Meta did not return a media container ID.");
+      containerId = container.id;
     }
-    if (status !== "FINISHED") return jsonError("Instagram is still processing this media. Please try publishing again shortly.", 202);
 
+    await waitForContainer(base, containerId, token);
     const publishUrl = new URL(`${base}/${encodeURIComponent(igId)}/media_publish`);
     const published = await graphRequest(publishUrl, token, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ creation_id: container.id }),
+      body: new URLSearchParams({ creation_id: containerId }),
     });
     if (typeof published.id !== "string") return jsonError("Instagram did not confirm the published media ID.", 502);
 

@@ -99,6 +99,9 @@ export function AccountsPage() {
   const { toast } = useToast();
   const [workspaceId, setWorkspaceId] = useState("");
   const [accounts, setAccounts] = useState<{ id: string; provider: string; status: string; connectedAt: string | null; availableAccounts?: { id: string; username: string | null }[]; assetDiscoveryStatus?: string; confirmedAccount?: { id: string; username: string | null } | null }[]>([]);
+  const [youtubeAccount, setYoutubeAccount] = useState<{ id: string; status: string; connectedAt: string | null; channel: { id: string; title: string; thumbnail: string | null } | null } | null>(null);
+  const [connectingYouTube, setConnectingYouTube] = useState(false);
+  const [disconnectingYouTube, setDisconnectingYouTube] = useState(false);
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
   const [confirmingAccount, setConfirmingAccount] = useState(false);
@@ -118,6 +121,10 @@ export function AccountsPage() {
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "Could not load connected accounts.");
     setAccounts(data.accounts || []);
+    const youtubeResponse = await fetch(`/api/social/youtube?workspaceId=${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+    const youtubeData = await youtubeResponse.json().catch(() => ({}));
+    if (!youtubeResponse.ok) throw new Error(youtubeData.error || "Could not load YouTube connection.");
+    setYoutubeAccount(youtubeData.account || null);
     setLoading(false);
   }
 
@@ -179,6 +186,49 @@ export function AccountsPage() {
     }
   }
 
+  async function connectYouTube() {
+    if (!workspaceId || connectingYouTube) return;
+    setConnectingYouTube(true); setError("");
+    try {
+      const user = getFirebaseAuth().currentUser;
+      if (!user) throw new Error("Please sign in again.");
+      const response = await fetch("/api/social/youtube/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
+        body: JSON.stringify({ workspaceId }),
+        cache: "no-store",
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.authorizationUrl) throw new Error(data.error || "YouTube connection is not configured yet.");
+      window.location.assign(data.authorizationUrl);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "YouTube connection failed.";
+      setError(message); toast("YouTube isn't ready yet", message, "error"); setConnectingYouTube(false);
+    }
+  }
+  async function disconnectYouTube() {
+    if (!workspaceId || disconnectingYouTube) return;
+    if (!window.confirm("Disconnect YouTube from this workspace? Existing videos on your channel will not be deleted.")) return;
+    setDisconnectingYouTube(true); setError("");
+    try {
+      const user = getFirebaseAuth().currentUser;
+      if (!user) throw new Error("Please sign in again.");
+      const response = await fetch("/api/social/youtube", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
+        body: JSON.stringify({ workspaceId }),
+        cache: "no-store",
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Could not disconnect YouTube.");
+      await loadAccounts();
+      toast("YouTube disconnected", "You can reconnect the channel whenever you want.", "success");
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "YouTube disconnection failed.";
+      setError(message); toast("Disconnection failed", message, "error");
+    } finally { setDisconnectingYouTube(false); }
+  }
+
   const instagram = accounts.find(account => account.provider === "instagram");
   return <div>
     <PageHeading eyebrow="YOUR CHANNELS" title="Social accounts" description="Connect your channels through their official authorization flows."/>
@@ -186,16 +236,17 @@ export function AccountsPage() {
     <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {(["Instagram", "YouTube", "LinkedIn"] as Platform[]).map(platform => {
         const isInstagram = platform === "Instagram";
-        const connected = isInstagram && !!instagram;
+        const isYouTube = platform === "YouTube";
+        const connected = (isInstagram && !!instagram) || (isYouTube && !!youtubeAccount);
         return <section key={platform} className="panel p-5">
           <div className="flex items-center justify-between">
             <span className="grid h-11 w-11 place-items-center rounded-xl bg-[var(--surface-alt)]"><PlatformIcon platform={platform} size={22} color/></span>
-            <Badge tone={connected ? "green" : "neutral"}>{loading && isInstagram ? "Checking…" : connected ? (instagram.confirmedAccount?.id ? "Connected" : instagram.status === "authorized_pending_asset_selection" ? "Authorized · setup needed" : instagram.status) : "Not connected"}</Badge>
+            <Badge tone={connected ? "green" : "neutral"}>{loading ? "Checking…" : connected ? (isInstagram ? (instagram.confirmedAccount?.id ? "Connected" : instagram.status === "authorized_pending_asset_selection" ? "Authorized · setup needed" : instagram.status) : youtubeAccount?.status === "connected" ? "Connected" : "Authorized · setup needed") : "Not connected"}</Badge>
           </div>
           <h2 className="mt-5 text-[15px] font-extrabold">{platform}</h2>
-          <p className="mt-1 text-[11px] leading-relaxed text-muted">{isInstagram ? connected ? (instagram.confirmedAccount ? "Instagram account selected for this workspace." : instagram.availableAccounts?.length ? "Meta authorization is saved. Select the Instagram account PostMax should use." : "Meta authorization is saved, but no Instagram asset has been confirmed yet. Check the Meta configuration assigned Instagram assets.") : "Connect an Instagram professional account through Meta." : `${platform} connection will be available through its official authorization flow.`}</p>
+          <p className="mt-1 text-[11px] leading-relaxed text-muted">{isInstagram ? connected ? (instagram.confirmedAccount ? "Instagram account selected for this workspace." : instagram.availableAccounts?.length ? "Meta authorization is saved. Select the Instagram account PostMax should use." : "Meta authorization is saved, but no Instagram asset has been confirmed yet. Check the Meta configuration assigned Instagram assets.") : "Connect an Instagram professional account through Meta." : isYouTube ? connected ? (youtubeAccount?.channel?.title ? `Connected channel: ${youtubeAccount.channel.title}` : "YouTube authorization is saved. Channel details are being checked.") : "Connect your YouTube channel with Google. PostMax requests permission to view your channel and upload videos." : "Connect through the official provider authorization flow."}</p>
           {isInstagram && connected && !instagram.confirmedAccount && instagram.availableAccounts?.length ? <div className="mt-4 space-y-2">{instagram.availableAccounts.map(account => <div key={account.id} className="flex items-center justify-between gap-2 rounded-lg border border-border p-3"><span className="truncate text-[11px] font-bold">{account.username ? "@" + account.username : account.id}</span><button type="button" disabled={confirmingAccount} onClick={() => confirmInstagramAccount(account.id)} className="btn btn-primary btn-sm shrink-0">{confirmingAccount ? "Saving…" : "Use account"}</button></div>)}</div> : null}
-          {isInstagram ? connected ? <div className="mt-5 grid grid-cols-2 gap-2"><button type="button" disabled={loading || connecting || disconnecting} onClick={connectInstagram} className="btn btn-outline btn-sm disabled:opacity-60">{connecting ? "Redirecting…" : "Reconnect"}</button><button type="button" disabled={loading || disconnecting} onClick={disconnectInstagram} className="btn btn-danger btn-sm disabled:opacity-60">{disconnecting ? "Disconnecting…" : "Disconnect"}</button></div> : <button type="button" disabled={loading || connecting || !workspaceId} onClick={connectInstagram} className="btn btn-outline btn-sm mt-5 w-full disabled:opacity-60">{connecting ? "Redirecting to Meta…" : "Connect Instagram"}</button> : <button type="button" disabled className="btn btn-outline btn-sm mt-5 w-full opacity-60">Coming next</button>}
+          {isInstagram ? connected ? <div className="mt-5 grid grid-cols-2 gap-2"><button type="button" disabled={loading || connecting || disconnecting} onClick={connectInstagram} className="btn btn-outline btn-sm disabled:opacity-60">{connecting ? "Redirecting…" : "Reconnect"}</button><button type="button" disabled={loading || disconnecting} onClick={disconnectInstagram} className="btn btn-danger btn-sm disabled:opacity-60">{disconnecting ? "Disconnecting…" : "Disconnect"}</button></div> : <button type="button" disabled={loading || connecting || !workspaceId} onClick={connectInstagram} className="btn btn-outline btn-sm mt-5 w-full disabled:opacity-60">{connecting ? "Redirecting to Meta…" : "Connect Instagram"}</button> : isYouTube ? connected ? <div className="mt-5 grid grid-cols-2 gap-2"><button type="button" disabled={loading || connectingYouTube || disconnectingYouTube} onClick={connectYouTube} className="btn btn-outline btn-sm disabled:opacity-60">{connectingYouTube ? "Redirecting…" : "Reconnect"}</button><button type="button" disabled={loading || disconnectingYouTube} onClick={disconnectYouTube} className="btn btn-danger btn-sm disabled:opacity-60">{disconnectingYouTube ? "Disconnecting…" : "Disconnect"}</button></div> : <button type="button" disabled={loading || connectingYouTube || !workspaceId} onClick={connectYouTube} className="btn btn-outline btn-sm mt-5 w-full disabled:opacity-60">{connectingYouTube ? "Redirecting to Google…" : "Connect YouTube"}</button> : <button type="button" disabled className="btn btn-outline btn-sm mt-5 w-full opacity-60">Coming next</button>}
         </section>;
       })}
     </div>

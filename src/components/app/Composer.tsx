@@ -12,15 +12,11 @@ import { getFirebaseAuth } from "@/lib/firebase/client";
 
 type LocalMedia = { id: string; file: File | null; name: string; url: string; kind: "image" | "video" };
 type LibraryAsset = { id: string; name: string; secureUrl: string; resourceType: "image" | "video"; bytes: number; format?: string };
-const platforms: Platform[] = ["Instagram", "TikTok", "Facebook", "WhatsApp", "YouTube", "LinkedIn", "X"];
+const platforms: Platform[] = ["Instagram", "YouTube", "TikTok"];
 const platformRules: Record<Platform, { limit: number; note: string }> = {
   Instagram: { limit: 2200, note: "Photo or video required. Square and portrait images work best." },
   TikTok: { limit: 2200, note: "A video is required for TikTok posts." },
-  Facebook: { limit: 63206, note: "Images and videos are optional; format limits vary by destination." },
-  WhatsApp: { limit: 1024, note: "Preview supports WhatsApp Status and chat-sharing layouts. Publishing depends on WhatsApp Business API permissions." },
   YouTube: { limit: 5000, note: "A video and a title are required for YouTube." },
-  LinkedIn: { limit: 3000, note: "Supports text, images, and video; professional tone recommended." },
-  X: { limit: 280, note: "Keep copy within 280 characters. Media limits vary by account." },
 };
 
 export default function ComposerPage() {

@@ -107,7 +107,7 @@ export default function ComposerPage() {
       const blob = await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob(value => value ? resolve(value) : reject(new Error("Image conversion failed. Try another image.")), "image/jpeg", 0.92);
       });
-      return new File([blob], file.name.replace(/\\.[^.]+$/, "") + ".jpg", { type: "image/jpeg", lastModified: Date.now() });
+      return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg", lastModified: Date.now() });
     } catch (error) {
       if (error instanceof Error && error.message) throw error;
       throw new Error("PostMax could not convert this image to JPEG. Try exporting it as JPEG and upload again.");

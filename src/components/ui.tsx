@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { ArrowRight, BriefcaseBusiness, Camera, Linkedin, MessageCircle, Music2, Play, Sparkles, UsersRound, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, BriefcaseBusiness, Camera, MessageCircle, Music2, Play, Sparkles, UsersRound, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { Platform } from "@/lib/types";
 
@@ -9,11 +9,11 @@ export function Brand({ href = "/", compact = false, label = "POSTMAX" }: { href
   return <Link href={href} className="brand" aria-label="PostMax home"><span className="brand-symbol" aria-hidden="true"><i /><i /><i /><i /></span>{!compact && <span>{label.toUpperCase()}<span className="brand-period">.</span></span>}</Link>;
 }
 
-const platformIcons: Partial<Record<Platform, LucideIcon>> = { Instagram: Camera, YouTube: Play, LinkedIn: Linkedin };
+const platformIcons: Partial<Record<Platform, LucideIcon>> = { Instagram: Camera, YouTube: Play, LinkedIn: BriefcaseBusiness };
 const platformColors: Record<Platform, string> = { Instagram: "#CA6D81", YouTube: "#D66158", LinkedIn: "#0A66C2" };
 export function PlatformIcon({ platform, size = 17, color, className = "" }: { platform: Platform; size?: number; color?: boolean; className?: string }) {
   const Icon = platformIcons[platform];
-  return <span className={`platform-icon ${className}`} style={color ? { color: platformColors[platform] } : undefined} aria-label={platform} title={platform}>{Icon ? <Icon size={size} strokeWidth={2} /> : <span style={{ fontWeight: 800, fontSize: size * .84, lineHeight: 1 }}>𝕏</span>}</span>;
+  return <span className={`platform-icon ${className}`} style={color ? { color: platformColors[platform] } : undefined} aria-label={platform} title={platform}>{Icon ? <Icon size={size} strokeWidth={2} /> : <span style={{ fontWeight: 800, fontSize: size * .84, lineHeight: 1 }}>?</span>}</span>;
 }
 
 export function PlatformStack({ platforms }: { platforms: Platform[] }) {

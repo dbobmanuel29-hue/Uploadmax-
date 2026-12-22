@@ -59,7 +59,6 @@ export async function POST(request: Request) {
     if (!workspaceId || !mediaType || !mediaUrls.length) return jsonError("Choose at least one image or one video and a workspace before publishing.", 400);
     if (mediaUrls.length > 10) return jsonError("An Instagram post can contain up to 10 images.", 400);
     if (mediaType === "video" && mediaUrls.length !== 1) return jsonError("A video post must contain exactly one video.", 400);
-    if (mediaType === "image" && mediaUrls.length > 1 && mediaUrls.length < 2) return jsonError("A carousel needs at least two images.", 400);
     if (caption.length > 2200) return jsonError("Instagram captions cannot exceed 2,200 characters.", 400);
 
     const { workspaceRef, user } = await requireWorkspaceRole(request, workspaceId, ["owner", "admin", "manager", "editor"]);

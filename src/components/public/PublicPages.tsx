@@ -32,7 +32,7 @@ const features = [
 const questions = [
   ["What is PostMax?","PostMax is a social media management workspace being built to help creators and teams plan content, organize media and manage supported social channels."],
   ["Can I create an account?","Yes. You can register and set up your own PostMax workspace."],
-  ["Which social platforms does PostMax support?","PostMax is focused on Instagram, YouTube and TikTok. Each connection uses its official authorization flow and the permissions approved by that platform."],
+  ["Which social platforms does PostMax support?","PostMax is focused on Instagram, YouTube and LinkedIn. Instagram is connected; YouTube and LinkedIn are planned integrations and will become available after their official authorization and publishing flows are completed."],
   ["Can PostMax publish posts automatically?","Publishing will be enabled only for platforms and content types supported by their official APIs and approved permissions."],
   ["Will PostMax reduce my original video quality?","PostMax is designed to preserve original source files. Any optional converted copy should be separate and should never overwrite the original."],
   ["Are analytics available?","Real analytics require a supported social account connection and access to the platform's reporting data."],

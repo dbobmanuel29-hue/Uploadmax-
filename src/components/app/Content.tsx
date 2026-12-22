@@ -20,9 +20,10 @@ export function ContentListPage({ type }: { type: "scheduled" | "drafts" | "publ
 export function AccountsPage() {
   const { toast } = useToast();
   const [workspaceId, setWorkspaceId] = useState("");
-  const [accounts, setAccounts] = useState<{ id: string; provider: string; status: string; connectedAt: string | null; availableAccounts?: { id: string; username: string | null }[]; assetDiscoveryStatus?: string }[]>([]);
+  const [accounts, setAccounts] = useState<{ id: string; provider: string; status: string; connectedAt: string | null; availableAccounts?: { id: string; username: string | null }[]; assetDiscoveryStatus?: string; confirmedAccount?: { id: string; username: string | null } | null }[]>([]);
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
+  const [confirmingAccount, setConfirmingAccount] = useState(false);
   const [error, setError] = useState("");
 
   async function loadAccounts() {
@@ -45,6 +46,22 @@ export function AccountsPage() {
     loadAccounts().catch(cause => { setError(cause instanceof Error ? cause.message : "Could not load accounts."); setLoading(false); });
   }, []);
 
+  async function confirmInstagramAccount(accountId: string) {
+    if (!workspaceId || confirmingAccount) return;
+    setConfirmingAccount(true); setError("");
+    try {
+      const user = getFirebaseAuth().currentUser;
+      if (!user) throw new Error("Please sign in again.");
+      const response = await fetch("/api/social/instagram", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` }, body: JSON.stringify({ workspaceId, accountId }), cache: "no-store" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Could not confirm this Instagram account.");
+      await loadAccounts();
+      toast("Instagram account confirmed", "Your Instagram destination is now selected.", "success");
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Could not confirm Instagram account.";
+      setError(message); toast("Account confirmation failed", message, "error");
+    } finally { setConfirmingAccount(false); }
+  }
   async function connectInstagram() {
     if (!workspaceId || connecting) return;
     setConnecting(true); setError("");
@@ -80,7 +97,8 @@ export function AccountsPage() {
             <Badge tone={connected ? "green" : "neutral"}>{loading && isInstagram ? "Checking…" : connected ? (instagram.status === "authorized_pending_asset_selection" ? "Authorized · setup needed" : instagram.status) : "Not connected"}</Badge>
           </div>
           <h2 className="mt-5 text-[15px] font-extrabold">{platform}</h2>
-          <p className="mt-1 text-[11px] leading-relaxed text-muted">{isInstagram ? connected ? (instagram.availableAccounts?.length ? `Meta authorization is saved. Discovered: ${instagram.availableAccounts.map(account => account.username ? "@" + account.username : account.id).join(", ")}. Account confirmation is still required before publishing.` : "Meta authorization is saved, but no Instagram asset has been confirmed yet. Check the Meta configuration assigned Instagram assets.") : "Connect an Instagram professional account through Meta." : `Official ${platform} authorization will be added after the Instagram integration is verified.`}</p>
+          <p className="mt-1 text-[11px] leading-relaxed text-muted">{isInstagram ? connected ? (instagram.confirmedAccount ? "Instagram account selected for this workspace." : instagram.availableAccounts?.length ? "Meta authorization is saved. Select the Instagram account PostMax should use." : "Meta authorization is saved, but no Instagram asset has been confirmed yet. Check the Meta configuration assigned Instagram assets.") : "Connect an Instagram professional account through Meta." : `Official ${platform} authorization will be added after the Instagram integration is verified.`}</p>
+          {isInstagram && connected && !instagram.confirmedAccount && instagram.availableAccounts?.length ? <div className="mt-4 space-y-2">{instagram.availableAccounts.map(account => <div key={account.id} className="flex items-center justify-between gap-2 rounded-lg border border-border p-3"><span className="truncate text-[11px] font-bold">{account.username ? "@" + account.username : account.id}</span><button type="button" disabled={confirmingAccount} onClick={() => confirmInstagramAccount(account.id)} className="btn btn-primary btn-sm shrink-0">{confirmingAccount ? "Saving…" : "Use account"}</button></div>)}</div> : null}
           {isInstagram ? <button type="button" disabled={loading || connecting || connected || !workspaceId} onClick={connectInstagram} className="btn btn-outline btn-sm mt-5 w-full disabled:opacity-60">{connecting ? "Redirecting to Meta…" : connected ? "Authorized" : "Connect Instagram"}</button> : <button type="button" disabled className="btn btn-outline btn-sm mt-5 w-full opacity-60">Coming next</button>}
         </section>;
       })}

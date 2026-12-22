@@ -63,7 +63,7 @@ export async function GET(request: Request) {
         availableAccounts = assetsData.data
           .filter((item: unknown): item is { id: string; username?: string } =>
             !!item && typeof item === "object" && "id" in item && typeof item.id === "string")
-          .map(item => ({ id: item.id, username: typeof item.username === "string" ? item.username : null }));
+          .map((item: { id: string; username?: string }) => ({ id: item.id, username: typeof item.username === "string" ? item.username : null }));
       } else {
         assetDiscoveryStatus = "pending";
         console.warn("Meta Instagram asset discovery returned HTTP", assetsResponse.status);

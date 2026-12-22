@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { ArrowRight, BriefcaseBusiness, Camera, MessageCircle, Music2, Play, Sparkles, UsersRound, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, BriefcaseBusiness, Camera, Linkedin, MessageCircle, Music2, Play, Sparkles, UsersRound, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { Platform } from "@/lib/types";
 

@@ -97,7 +97,7 @@ export async function POST(request: Request) {
       if (!app.exists || app.data()?.status !== "active") return jsonError("Application not found or inactive.", 404);
       const secret = `pm_live_${randomBytes(32).toString("base64url")}`;
       const hash = keyHash(secret);
-      const allowedScopes = new Set(["workspace:read", "media:read", "media:write", "media:delete", "media:upload", "content:read", "content:write", "content:delete"]);
+      const allowedScopes = new Set(["workspace:read", "media:read", "media:write", "media:delete", "media:upload", "content:read", "content:write", "content:delete", "social:publish"]);
       const requestedScopes = Array.isArray(body.scopes) ? body.scopes.filter((scope: unknown): scope is string => typeof scope === "string" && allowedScopes.has(scope)) : ["workspace:read", "media:read"];
       const scopes = [...new Set(requestedScopes)];
       if (!scopes.length) return jsonError("Choose at least one valid API permission.");

@@ -1,3 +1,4 @@
+import { FieldValue } from "firebase-admin/firestore";
 import { decryptSocialToken, metaConfig } from "@/lib/social/meta";
 import { requireWorkspaceRole, workspaceErrorResponse } from "@/lib/firebase/workspaces";
 
@@ -123,13 +124,44 @@ export async function POST(request: Request) {
     });
     if (typeof published.id !== "string") return jsonError("Instagram did not confirm the published media ID.", 502);
 
-    await accountRef.set({
-      lastPublishedAt: new Date(),
-      lastPublishedMediaId: published.id,
-      lastPublishStatus: "published",
-      updatedAt: new Date(),
-    }, { merge: true });
-    return Response.json({ ok: true, status: "published", mediaId: published.id, username: account.confirmedAccount.username || null }, { headers: { "Cache-Control": "no-store" } });
+    let publishedDetails: Record<string, unknown> = {};
+    try {
+      publishedDetails = await graphRequest(new URL(`${base}/${encodeURIComponent(published.id)}?fields=id,permalink,media_type,timestamp,caption,like_count,comments_count`), token);
+    } catch {
+      // A published post remains valid even if Meta does not return optional display fields.
+    }
+    const postRef = workspaceRef.collection("publishedPosts").doc(`instagram_${published.id}`);
+    await Promise.all([
+      accountRef.set({
+        lastPublishedAt: FieldValue.serverTimestamp(),
+        lastPublishedMediaId: published.id,
+        lastPublishStatus: "published",
+        updatedAt: FieldValue.serverTimestamp(),
+      }, { merge: true }),
+      postRef.set({
+        provider: "instagram",
+        platform: "Instagram",
+        providerMediaId: published.id,
+        workspaceId,
+        caption,
+        mediaType,
+        mediaUrls,
+        mediaCount: mediaUrls.length,
+        permalink: typeof publishedDetails.permalink === "string" ? publishedDetails.permalink : null,
+        providerMediaType: typeof publishedDetails.media_type === "string" ? publishedDetails.media_type : (mediaType === "video" ? "REELS" : mediaUrls.length > 1 ? "CAROUSEL_ALBUM" : "IMAGE"),
+        publishedAt: FieldValue.serverTimestamp(),
+        createdAt: FieldValue.serverTimestamp(),
+        status: "published",
+        createdBy: user.uid,
+      }, { merge: true }),
+    ]);
+    return Response.json({
+      ok: true,
+      status: "published",
+      mediaId: published.id,
+      permalink: typeof publishedDetails.permalink === "string" ? publishedDetails.permalink : null,
+      username: account.confirmedAccount.username || null,
+    }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Instagram publishing failed.";
     console.error("Instagram publish failed:", message);

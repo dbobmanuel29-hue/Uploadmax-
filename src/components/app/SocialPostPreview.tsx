@@ -10,6 +10,7 @@ const platformHandle: Record<Platform, string> = {
   Instagram: "@youraccount",
   TikTok: "@youraccount",
   YouTube: "@yourchannel",
+  LinkedIn: "Your professional profile",
 };
 
 function Media({ media }: { media: PreviewMedia[] }) {
@@ -23,13 +24,14 @@ function Media({ media }: { media: PreviewMedia[] }) {
 export default function SocialPostPreview({ platform, media, caption, title }: Props) {
   const isShorts = platform === "YouTube";
   const isReels = platform === "Instagram";
-  const isTikTok = platform === "TikTok";
+  const isTikTok = false;
+  const isLinkedIn = platform === "LinkedIn";
   return <div className="rounded-xl bg-[var(--surface-alt)] p-3 sm:p-5">
     <div className="mb-3 flex items-center justify-between"><span className="text-[10px] font-bold text-muted">LIVE {platform} PREVIEW</span><span className="text-[9px] text-muted">Illustrative UI · not an exact app screenshot</span></div>
     <div className="relative mx-auto aspect-[9/19] w-full max-w-[290px] overflow-hidden rounded-[30px] border-[7px] border-[#343434] bg-black p-[5px] shadow-xl">
       <div className="relative h-full overflow-hidden rounded-[23px] bg-black text-white">
         <div className="absolute inset-x-0 top-0 z-20 flex h-[22%] items-start justify-between px-4 pt-8">
-          {isTikTok ? <div className="mx-auto flex gap-5 text-[11px] font-extrabold"><span className="text-white/55">Following</span><span className="border-b-2 border-white pb-1">For You</span></div> : isShorts ? <><b className="text-[13px]">Shorts</b><div className="flex gap-4"><Search size={17}/><MoreHorizontal size={17}/></div></> : <><b className="text-[15px]">Reels</b><Camera size={17}/></>}
+          {isLinkedIn ? <div className="mx-auto text-[11px] font-extrabold">LinkedIn</div> : isShorts ? <><b className="text-[13px]">Shorts</b><div className="flex gap-4"><Search size={17}/><MoreHorizontal size={17}/></div></> : <><b className="text-[15px]">Reels</b><Camera size={17}/></>}
         </div>
         <div className="absolute inset-x-0 top-[27%] h-[49%] overflow-hidden bg-[#161616]"><Media media={media}/></div>
         <div className="absolute right-2 top-[48%] z-20 flex flex-col items-center gap-4 text-white drop-shadow">

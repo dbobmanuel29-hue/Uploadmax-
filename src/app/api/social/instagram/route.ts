@@ -1,4 +1,5 @@
 import { requireWorkspaceRole, workspaceErrorResponse } from "@/lib/firebase/workspaces";
+import { decryptSocialToken, metaConfig } from "@/lib/social/meta";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,7 +25,21 @@ export async function DELETE(request: Request) {
     const body = await request.json().catch(() => ({}));
     const workspaceId = typeof body.workspaceId === "string" ? body.workspaceId.trim() : "";
     const { workspaceRef } = await requireWorkspaceRole(request, workspaceId, ["owner", "admin"]);
-    await workspaceRef.collection("socialAccounts").doc("instagram-meta").delete();
+    const accountRef = workspaceRef.collection("socialAccounts").doc("instagram-meta");
+    const snapshot = await accountRef.get();
+    if (!snapshot.exists) return Response.json({ ok: true, alreadyDisconnected: true }, { headers: { "Cache-Control": "no-store" } });
+    const account = snapshot.data() || {};
+    // Revoke the provider grant when possible; always remove the local token.
+    if (account.token?.ciphertext) {
+      try {
+        const token = decryptSocialToken(account.token);
+        const config = metaConfig();
+        const revokeUrl = new URL("https://graph.facebook.com/" + config.version + "/me/permissions");
+        const revoke = await fetch(revokeUrl, { method: "DELETE", headers: { Authorization: "Bearer " + token }, cache: "no-store", signal: AbortSignal.timeout(10000) });
+        if (!revoke.ok) console.warn("Meta permission revocation did not complete; local connection will still be removed.");
+      } catch (error) { console.warn("Meta revocation unavailable; local connection will still be removed.", error instanceof Error ? error.message : ""); }
+    }
+    await accountRef.delete();
     return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return workspaceErrorResponse(error);

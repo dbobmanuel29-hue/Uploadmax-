@@ -74,13 +74,25 @@ export async function GET(request: Request) {
     }
 
     const accountRef = db.collection("workspaces").doc(workspaceId).collection("socialAccounts").doc("instagram-meta");
+    let connectionStatus: "connected" | "authorized_pending_asset_selection" = "authorized_pending_asset_selection";
     await db.runTransaction(async transaction => {
       const currentState = await transaction.get(stateRef);
+      const existingAccountSnapshot = await transaction.get(accountRef);
       if (!currentState.exists || currentState.data()?.used === true) throw new Error("This authorization response has already been used.");
+
+      // Reconnecting refreshes the token. Keep a previously confirmed destination
+      // when Meta's asset-discovery response is empty or temporarily unavailable.
+      const previous = existingAccountSnapshot.data()?.confirmedAccount as { id?: string; username?: string | null } | undefined;
+      const previousStillValid = !!previous?.id && (
+        availableAccounts.length === 0 ||
+        availableAccounts.some(account => account.id === previous.id)
+      );
+      connectionStatus = previousStillValid ? "connected" : "authorized_pending_asset_selection";
+
       transaction.set(accountRef, {
         provider: "instagram",
         providerName: "Instagram",
-        status: "authorized_pending_asset_selection",
+        status: connectionStatus,
         token: encrypted,
         tokenType: typeof tokenData.token_type === "string" ? tokenData.token_type : "bearer",
         expiresIn: typeof tokenData.expires_in === "number" ? tokenData.expires_in : null,
@@ -89,6 +101,12 @@ export async function GET(request: Request) {
         updatedAt: FieldValue.serverTimestamp(),
         availableAccounts,
         assetDiscoveryStatus,
+        ...(previousStillValid ? {
+          confirmedAccount: previous,
+        } : {
+          confirmedAccount: FieldValue.delete(),
+          confirmedAt: FieldValue.delete(),
+        }),
         permissionsRequested: ["instagram_basic", "instagram_content_publish", "instagram_manage_comments", "instagram_manage_messages", "instagram_manage_insights", "pages_read_engagement", "pages_show_list"],
       }, { merge: true });
       transaction.update(stateRef, { used: true, usedAt: FieldValue.serverTimestamp() });

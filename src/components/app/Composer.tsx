@@ -36,7 +36,7 @@ export default function ComposerPage() {
   const [scheduledDate, setScheduledDate] = useState(""); const [scheduledTime, setScheduledTime] = useState("09:00"); const [localStatus, setLocalStatus] = useState(""); const [showEmoji, setShowEmoji] = useState(false); const [publishBusy, setPublishBusy] = useState(false);
   useEffect(() => () => { urls.current.forEach(URL.revokeObjectURL); }, []);
   useEffect(() => { const seed = window.sessionStorage.getItem("postmax-composer-seed"); if (seed) { setCaption(seed); window.sessionStorage.removeItem("postmax-composer-seed"); } }, []);
-  function addFiles(files: FileList | File[]) { const accepted = Array.from(files).filter(f => postType === "image" ? f.type.startsWith("image/") : postType === "video" ? f.type.startsWith("video/") : false); if (accepted.length !== files.length) toast("Unsupported file skipped", "Select image or video files.", "error"); if (!accepted.length) return; const added = accepted.slice(0, Math.max(0, 10 - media.length)).map(file => { const url = URL.createObjectURL(file); urls.current.push(url); return { id: `${Date.now()}-${Math.random()}`, file, name: file.name, url, kind: file.type.startsWith("video/") ? "video" as const : "image" as const }; }); setMedia(current => [...current, ...added]); toast("Media ready for local preview", `${added.length} original file${added.length === 1 ? "" : "s"} selected. 0% uploaded; storage is not connected.`, "info"); }
+  function addFiles(files: FileList | File[]) { const incoming = Array.from(files); const accepted = incoming.filter(f => postType === "image" ? f.type.startsWith("image/") : postType === "video" ? f.type.startsWith("video/") : false); if (accepted.length !== incoming.length) toast("Unsupported file skipped", "Choose images for an image post or one video for a video post.", "error"); if (!accepted.length) return; if (postType === "video" && (media.length > 0 || accepted.length > 1)) { toast("One video per post", "A video post can contain exactly one video file.", "error"); return; } const remaining = Math.max(0, 10 - media.length); const added = accepted.slice(0, postType === "video" ? 1 : remaining).map(file => { const url = URL.createObjectURL(file); urls.current.push(url); return { id: `${Date.now()}-${Math.random()}`, file, name: file.name, url, kind: file.type.startsWith("video/") ? "video" as const : "image" as const }; }); if (accepted.length > added.length) toast("Image limit reached", "You can attach up to 10 images to one post.", "info"); if (!added.length) return; setMedia(current => [...current, ...added]); toast("Media ready for preview", `${added.length} file${added.length === 1 ? "" : "s"} selected.`, "success"); }
   async function openLibrary() {
     setLibraryOpen(true); setLibraryLoading(true);
     try {
@@ -52,7 +52,7 @@ export default function ComposerPage() {
   function addLibraryAsset(asset: LibraryAsset) {
     if (media.some(item => item.id === asset.id)) { toast("Already attached", "This file is already attached to the post.", "info"); return; }
     if ((postType === "image" && asset.resourceType !== "image") || (postType === "video" && asset.resourceType !== "video")) { toast("Wrong media type", "Choose a file matching your selected post type.", "error"); return; }
-    if (media.length >= 10) { toast("Attachment limit reached", "A post can contain up to 10 media files.", "error"); return; }
+    if (postType === "video" && media.length >= 1) { toast("One video per post", "Remove the current video before choosing another.", "error"); return; } if (postType === "image" && media.length >= 10) { toast("Image limit reached", "You can attach up to 10 images to one post.", "error"); return; }
     setMedia(current => [...current, { id: asset.id, file: null, name: asset.name, url: asset.secureUrl, kind: asset.resourceType }]);
     setLibraryOpen(false);
     toast("Media attached", "Your existing Cloudinary file was reused; it was not uploaded again.", "success");
@@ -122,12 +122,16 @@ export default function ComposerPage() {
       toast("Instagram-only publishing for now", "Select Instagram as your only destination. Other platform integrations are not enabled yet.", "error");
       return;
     }
-    if (media.length !== 1) {
-      toast("Choose one media file", "Instagram publishing currently supports one image or video per post. Carousel support will be added separately.", "error");
+    if (!media.length || media.length > 10 || (media.some(item => item.kind !== "image") && media.length !== 1)) {
+      toast("Check your media selection", "Choose 1–10 images, or exactly one video. Do not mix images and video in one post.", "error");
       return;
     }
-    const item = media[0];
-    if (item.kind === "video" && item.file && item.file.type !== "video/mp4") {
+    const itemKind = media[0].kind;
+    if (media.some(item => item.kind !== itemKind)) {
+      toast("Do not mix media types", "An image post can contain up to 10 images. A video post must contain one video.", "error");
+      return;
+    }
+    if (itemKind === "video" && media[0].file && media[0].file.type !== "video/mp4") {
       toast("MP4 required", "For this first publishing release, upload an MP4 video.", "error");
       return;
     }
@@ -144,41 +148,37 @@ export default function ComposerPage() {
       const mediaData = await mediaResponse.json().catch(() => ({}));
       if (!mediaResponse.ok || typeof mediaData.workspaceId !== "string") throw new Error(mediaData.error || "Could not identify your active workspace.");
       const workspaceId = mediaData.workspaceId;
-      let mediaUrl = item.file
-        ? ""
-        : item.kind === "image"
-          ? item.url.replace("/upload/", "/upload/f_jpg,q_90/")
-          : item.url;
-      if (item.file) {
-        const uploadFile = item.kind === "image" ? await prepareInstagramJpeg(item.file) : item.file;
-        if (item.kind === "image" && uploadFile.size > 8 * 1024 * 1024) {
-          throw new Error("Instagram feed images must be 8 MB or smaller after JPEG conversion. Choose a smaller image.");
-        }
-        if (item.kind === "image") {
-          const imageBitmap = await createImageBitmap(uploadFile);
-          const ratio = imageBitmap.width / imageBitmap.height;
-          imageBitmap.close();
-          if (ratio < 0.8 || ratio > 1.91) {
-            throw new Error("Instagram feed images must have an aspect ratio between 4:5 and 1.91:1. Crop the image and try again.");
+      const mediaUrls: string[] = [];
+      for (const item of media) {
+        let mediaUrl = item.kind === "image" && !item.file ? item.url.replace("/upload/", "/upload/f_jpg,q_90/") : item.url;
+        if (item.file) {
+          const uploadFile = item.kind === "image" ? await prepareInstagramJpeg(item.file) : item.file;
+          if (item.kind === "image" && uploadFile.size > 8 * 1024 * 1024) throw new Error(`${item.name}: Instagram feed images must be 8 MB or smaller after JPEG conversion.`);
+          if (item.kind === "image") {
+            const imageBitmap = await createImageBitmap(uploadFile);
+            const ratio = imageBitmap.width / imageBitmap.height;
+            imageBitmap.close();
+            if (ratio < 0.8 || ratio > 1.91) throw new Error(`${item.name}: Instagram feed images must have an aspect ratio between 4:5 and 1.91:1.`);
           }
+          const signatureResponse = await fetch("/api/media/composer-upload", {
+            method: "POST", headers: { ...authHeaders, "Content-Type": "application/json" },
+            body: JSON.stringify({ workspaceId, resourceType: item.kind }),
+          });
+          const signature = await signatureResponse.json().catch(() => ({}));
+          if (!signatureResponse.ok) throw new Error(signature.error || "Cloudinary upload could not be prepared.");
+          const form = new FormData();
+          for (const [key, value] of Object.entries(signature.params || {})) form.append(key, String(value));
+          form.append("file", uploadFile);
+          const uploadResponse = await fetch(signature.uploadUrl, { method: "POST", body: form });
+          const uploaded = await uploadResponse.json().catch(() => ({}));
+          if (!uploadResponse.ok || typeof uploaded.secure_url !== "string") throw new Error(uploaded.error?.message || `Upload failed for ${item.name}.`);
+          mediaUrl = uploaded.secure_url;
         }
-        const signatureResponse = await fetch("/api/media/composer-upload", {
-          method: "POST", headers: { ...authHeaders, "Content-Type": "application/json" },
-          body: JSON.stringify({ workspaceId, resourceType: item.kind }),
-        });
-        const signature = await signatureResponse.json().catch(() => ({}));
-        if (!signatureResponse.ok) throw new Error(signature.error || "Cloudinary upload could not be prepared.");
-        const form = new FormData();
-        for (const [key, value] of Object.entries(signature.params || {})) form.append(key, String(value));
-        form.append("file", uploadFile);
-        const uploadResponse = await fetch(signature.uploadUrl, { method: "POST", body: form });
-        const uploaded = await uploadResponse.json().catch(() => ({}));
-        if (!uploadResponse.ok || typeof uploaded.secure_url !== "string") throw new Error(uploaded.error?.message || "Media upload to Cloudinary failed.");
-        mediaUrl = uploaded.secure_url;
+        mediaUrls.push(mediaUrl);
       }
       const publishResponse = await fetch("/api/social/instagram/publish", {
         method: "POST", headers: { ...authHeaders, "Content-Type": "application/json" },
-        body: JSON.stringify({ workspaceId, caption: activeCaption("Instagram"), mediaUrl, mediaType: item.kind }),
+        body: JSON.stringify({ workspaceId, caption: activeCaption("Instagram"), mediaUrls, mediaType: itemKind }),
       });
       const result = await publishResponse.json().catch(() => ({}));
       if (!publishResponse.ok) throw new Error(result.error || "Instagram could not publish this post.");
@@ -204,7 +204,7 @@ export default function ComposerPage() {
   </div><aside className="space-y-4 xl:sticky xl:top-[94px]"><div className="panel overflow-hidden"><div className="border-b border-border p-5"><div className="flex items-center justify-between"><h2 className="text-[14px] font-extrabold">Post preview</h2></div><p className="mt-1 text-[11px] text-muted">Platform-specific framing, caption and media preview.</p><div className="mt-4 flex gap-2 overflow-x-auto pb-1">{(selected.length ? selected : platforms).map(platform => <button type="button" key={platform} onClick={() => setPreview(platform)} className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-2 text-[10px] font-bold ${preview === platform ? "bg-[var(--soft)] text-brand" : "text-muted hover:bg-[var(--surface-alt)]"}`}><PlatformIcon platform={platform} size={13}/>{platform}</button>)}</div></div><SocialPostPreview platform={preview} media={media} caption={activeCaption(preview)} title={title} firstComment={firstComment} /></div><div className="panel p-5"><h2 className="text-[13px] font-extrabold">Platform notes</h2><p className="mt-2 text-[11px] leading-relaxed text-muted">{platformRules[preview].note}</p><div className="mt-3 flex justify-between border-t border-border pt-3 text-[10px] text-muted"><span>Caption length</span><span className={activeCaption(preview).length > platformRules[preview].limit ? "font-bold text-red-500" : "font-bold text-heading"}>{activeCaption(preview).length} / {platformRules[preview].limit.toLocaleString()}</span></div></div><div className="panel p-5"><div className="flex items-center gap-2 text-[12px] font-bold"><ShieldCheck size={17} className="text-brand"/>Your work, your original</div><p className="mt-2 text-[11px] leading-relaxed text-muted">This preview keeps your files untouched in the browser. Live platforms may re-encode content after publishing.</p></div></aside></div>
   <div className="sticky bottom-0 z-20 -mx-[31px] mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-[var(--surface)] px-[31px] py-3 shadow-[0_-5px_18px_rgba(0,0,0,.03)] max-[1100px]:-mx-[23px] max-[1100px]:px-[23px] max-[640px]:-mx-[15px] max-[640px]:px-[15px]"><p className="text-[10px] text-muted">{localStatus || "Changes stay on this page until you leave."}</p><div className="flex flex-wrap gap-2"><button type="button" onClick={saveDraft} className="btn btn-outline btn-sm">Save draft</button><button type="button" className="btn btn-outline btn-sm" onClick={() => setScheduleOpen(true)}><CalendarClock size={14}/> Schedule</button><button type="button" className="btn btn-primary btn-sm" onClick={() => setPublishOpen(true)}><Send size={14}/> Publish now</button></div></div>
   <Modal open={scheduleOpen} onClose={() => setScheduleOpen(false)} title="Schedule your post" description="Choose a future date and time for your post."><form onSubmit={schedule} className="space-y-4"><div className="grid grid-cols-2 gap-3"><div className="field"><label htmlFor="schedule-date">Date</label><input id="schedule-date" type="date" className="input" value={scheduledDate} onChange={e => setScheduledDate(e.target.value)} min={new Date().toISOString().slice(0,10)} required/></div><div className="field"><label htmlFor="schedule-time">Time</label><input id="schedule-time" type="time" className="input" value={scheduledTime} onChange={e => setScheduledTime(e.target.value)} required/></div></div><div className="demo-banner demo-banner-compact">No live scheduling occurs. The date will only be shown in this local preview.</div><div className="flex justify-end gap-2"><button type="button" className="btn btn-outline" onClick={() => setScheduleOpen(false)}>Cancel</button><button type="submit" className="btn btn-primary">Preview schedule</button></div></form></Modal>
-  <ConfirmDialog open={publishOpen} onClose={() => { if (!publishBusy) setPublishOpen(false); }} title="Publish to Instagram?" description="PostMax will upload your selected media and publish it to your confirmed Instagram account. For now, publish one JPEG image or MP4 video to Instagram only." confirmText={publishBusy ? "Publishing…" : "Publish now"} onConfirm={publishInstagram}/>
+  <ConfirmDialog open={publishOpen} onClose={() => { if (!publishBusy) setPublishOpen(false); }} title="Publish to Instagram?" description="PostMax will upload your selected media and publish it to your confirmed Instagram account. For now, publish up to 10 JPEG images as a carousel, or one MP4 video, to Instagram only." confirmText={publishBusy ? "Publishing…" : "Publish now"} onConfirm={publishInstagram}/>
   </div>;
 }
 function HeartIcon() { return <span aria-hidden="true" className="text-[18px] leading-none">♡</span>; }

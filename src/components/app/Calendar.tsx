@@ -5,7 +5,6 @@ import Link from "next/link";
 import { AlertTriangle, ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, List, Plus, RotateCcw } from "lucide-react";
 import { Badge, EmptyState, Modal, PageHeading, PlatformIcon, PlatformStack, statusTone } from "@/components/ui";
 import { useToast } from "@/components/providers";
-import { posts as initialPosts } from "@/lib/demo-data";
 import type { Platform, Post } from "@/lib/types";
 
 const daysShort = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -15,7 +14,7 @@ const weekStart = (date: Date) => addDays(date, -((date.getDay() + 6) % 7));
 const dateText = (date: Date, opts: Intl.DateTimeFormatOptions) => date.toLocaleDateString("en-US", opts);
 
 export default function CalendarPage() {
-  const { toast } = useToast(); const [date, setDate] = useState(new Date()); const [view, setView] = useState<"Month" | "Week" | "Day" | "List">("Month"); const [platform, setPlatform] = useState("All platforms"); const [items, setItems] = useState<Post[]>(initialPosts); const [selectedPost, setSelectedPost] = useState<Post | null>(null); const [conflict, setConflict] = useState("");
+  const { toast } = useToast(); const [date, setDate] = useState(new Date()); const [view, setView] = useState<"Month" | "Week" | "Day" | "List">("Month"); const [platform, setPlatform] = useState("All platforms"); const [items, setItems] = useState<Post[]>([]); const [selectedPost, setSelectedPost] = useState<Post | null>(null); const [conflict, setConflict] = useState("");
   const filtered = items.filter(post => platform === "All platforms" || post.platforms.includes(platform as Platform));
   const first = new Date(date.getFullYear(), date.getMonth(), 1); const monthStart = weekStart(first); const last = new Date(date.getFullYear(), date.getMonth() + 1, 0); const weeks = Math.ceil((last.getDate() + ((first.getDay() + 6) % 7)) / 7); const monthCells = Array.from({ length: weeks * 7 }, (_, i) => addDays(monthStart, i));
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart(date), i));

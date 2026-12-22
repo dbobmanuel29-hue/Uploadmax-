@@ -77,7 +77,7 @@ export function AccountsPage() {
         return <section key={platform} className="panel p-5">
           <div className="flex items-center justify-between">
             <span className="grid h-11 w-11 place-items-center rounded-xl bg-[var(--surface-alt)]"><PlatformIcon platform={platform} size={22} color/></span>
-            <Badge tone={connected ? "success" : "neutral"}>{loading && isInstagram ? "Checking…" : connected ? (instagram.status === "authorized_pending_asset_selection" ? "Authorized · setup needed" : instagram.status) : "Not connected"}</Badge>
+            <Badge tone={connected ? "green" : "neutral"}>{loading && isInstagram ? "Checking…" : connected ? (instagram.status === "authorized_pending_asset_selection" ? "Authorized · setup needed" : instagram.status) : "Not connected"}</Badge>
           </div>
           <h2 className="mt-5 text-[15px] font-extrabold">{platform}</h2>
           <p className="mt-1 text-[11px] leading-relaxed text-muted">{isInstagram ? connected ? "Meta authorization is saved. Finish asset confirmation before publishing is enabled." : "Connect an Instagram professional account through Meta." : `Official ${platform} authorization will be added after the Instagram integration is verified.`}</p>

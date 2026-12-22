@@ -15,13 +15,17 @@ export async function GET() {
   return Response.json({
     ok: true,
     application: "postmax",
-    note: "This endpoint checks environment-variable presence only. It does not make live provider API calls.",
+    note: "This endpoint checks environment-variable presence only. It does not make live provider API calls or verify OAuth grants.",
     integrations: {
       firebaseAdmin: firebaseAdminCredentialsPresent ? "credentials-present" : "missing-credentials",
       cloudinary: cloudinaryCredentialsPresent ? "credentials-present" : "missing-credentials",
       gemini: geminiCredentialsPresent ? "credentials-present" : "missing-credentials",
+      instagram: "code-integrated-live-authorization-required",
+      tiktok: "not-integrated",
+      facebook: "not-integrated",
+      linkedin: "not-integrated",
+      x: "not-integrated",
       billing: "not-integrated",
-      socialPublishing: "not-integrated",
     },
   }, { headers: { "Cache-Control": "no-store" } });
 }

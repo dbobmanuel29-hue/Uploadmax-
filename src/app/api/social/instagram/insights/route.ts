@@ -38,8 +38,14 @@ export async function GET(request: Request) {
     const snapshot = await accountRef.get();
     if (!snapshot.exists) return Response.json({ ok: false, connected: false, error: "Connect an Instagram professional account to view insights." }, { status: 409, headers: { "Cache-Control": "no-store" } });
     const account = snapshot.data() || {};
-    if (account.status !== "connected" || !account.confirmedAccount?.id || !account.token?.ciphertext) {
+    // A previously confirmed destination is authoritative. Older callback code
+    // could leave status=pending even though confirmedAccount was already saved.
+    // Repair that stale status instead of asking the user to reconnect.
+    if (!account.confirmedAccount?.id || !account.token?.ciphertext) {
       return Response.json({ ok: false, connected: false, error: "Confirm your Instagram account in Social Accounts before loading insights." }, { status: 409, headers: { "Cache-Control": "no-store" } });
+    }
+    if (account.status !== "connected") {
+      await accountRef.set({ status: "connected", updatedAt: new Date() }, { merge: true });
     }
 
     const config = metaConfig();

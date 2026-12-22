@@ -33,7 +33,7 @@ export default function ComposerPage() {
   const [customHashtag, setCustomHashtag] = useState(""); const [hashtagCategory, setHashtagCategory] = useState("Auto");
   const [selected, setSelected] = useState<Platform[]>([]); const [preview, setPreview] = useState<Platform>("Instagram");
   const [media, setMedia] = useState<LocalMedia[]>([]); const [libraryOpen, setLibraryOpen] = useState(false); const [libraryAssets, setLibraryAssets] = useState<LibraryAsset[]>([]); const [libraryLoading, setLibraryLoading] = useState(false); const [librarySearch, setLibrarySearch] = useState(""); const [dragging, setDragging] = useState(false); const [scheduleOpen, setScheduleOpen] = useState(false); const [publishOpen, setPublishOpen] = useState(false);
-  const [scheduledDate, setScheduledDate] = useState(""); const [scheduledTime, setScheduledTime] = useState("09:00"); const [localStatus, setLocalStatus] = useState(""); const [showEmoji, setShowEmoji] = useState(false);
+  const [scheduledDate, setScheduledDate] = useState(""); const [scheduledTime, setScheduledTime] = useState("09:00"); const [localStatus, setLocalStatus] = useState(""); const [showEmoji, setShowEmoji] = useState(false); const [publishBusy, setPublishBusy] = useState(false);
   useEffect(() => () => { urls.current.forEach(URL.revokeObjectURL); }, []);
   useEffect(() => { const seed = window.sessionStorage.getItem("postmax-composer-seed"); if (seed) { setCaption(seed); window.sessionStorage.removeItem("postmax-composer-seed"); } }, []);
   function addFiles(files: FileList | File[]) { const accepted = Array.from(files).filter(f => postType === "image" ? f.type.startsWith("image/") : postType === "video" ? f.type.startsWith("video/") : false); if (accepted.length !== files.length) toast("Unsupported file skipped", "Select image or video files.", "error"); if (!accepted.length) return; const added = accepted.slice(0, Math.max(0, 10 - media.length)).map(file => { const url = URL.createObjectURL(file); urls.current.push(url); return { id: `${Date.now()}-${Math.random()}`, file, name: file.name, url, kind: file.type.startsWith("video/") ? "video" as const : "image" as const }; }); setMedia(current => [...current, ...added]); toast("Media ready for local preview", `${added.length} original file${added.length === 1 ? "" : "s"} selected. 0% uploaded; storage is not connected.`, "info"); }
@@ -89,6 +89,70 @@ export default function ComposerPage() {
   const hashtagSuggestions = (() => { const text = `${caption} ${title}`.toLowerCase(); return text.includes("anime") ? ["#Anime", "#AnimeEdit", "#AnimeCommunity", "#Otaku"] : text.includes("game") || text.includes("gaming") ? ["#Gaming", "#Gamer", "#Gameplay", "#GamingCommunity"] : text.includes("fashion") || text.includes("style") ? ["#Fashion", "#StyleInspo", "#OOTD", "#TrendingStyle"] : text.includes("business") || text.includes("brand") ? ["#SmallBusiness", "#Entrepreneur", "#BrandBuilding", "#BusinessTips"] : ["#FYP", "#ForYouPage", "#Viral", "#GoViral", "#Trending", "#ExplorePage"]; })();
   const warnings = selected.flatMap(platform => { const list: string[] = []; if (activeCaption(platform).length > platformRules[platform].limit) list.push(`${platform}: caption exceeds ${platformRules[platform].limit.toLocaleString()} characters.`); if (platform === "Instagram" && media.length === 0) list.push("Instagram: add an image or video."); if (["TikTok", "YouTube"].includes(platform) && !media.some(m => m.kind === "video")) list.push(`${platform}: a video is required.`); if (platform === "YouTube" && !title.trim()) list.push("YouTube: add a video title."); return list; });
   function saveDraft() { if (!(captionMode === "general" ? caption.trim() : selected.some(platform => (platformCaptions[platform] ?? "").trim())) && !media.length) { toast("Nothing to save yet", "Add a caption or media to prepare a draft.", "error"); return; } setLocalStatus("Draft storage is not connected yet."); toast("Draft saving is not available yet", "Your content has not been saved. Draft storage will be enabled with the publishing backend.", "info"); }
+  async function publishInstagram() {
+    if (publishBusy) return;
+    if (selected.length !== 1 || selected[0] !== "Instagram") {
+      toast("Instagram-only publishing for now", "Select Instagram as your only destination. Other platform integrations are not enabled yet.", "error");
+      return;
+    }
+    if (media.length !== 1) {
+      toast("Choose one media file", "Instagram publishing currently supports one image or video per post. Carousel support will be added separately.", "error");
+      return;
+    }
+    const item = media[0];
+    if (item.kind === "image" && item.file && item.file.type !== "image/jpeg") {
+      toast("JPEG required", "Instagram's publishing API requires JPEG images. Export this image as a JPEG and try again.", "error");
+      return;
+    }
+    if (item.kind === "video" && item.file && item.file.type !== "video/mp4") {
+      toast("MP4 required", "For this first publishing release, upload an MP4 video.", "error");
+      return;
+    }
+    if (warnings.length) {
+      toast("Review destination checks", warnings.join(" "), "error");
+      return;
+    }
+    setPublishBusy(true);
+    try {
+      const user = getFirebaseAuth().currentUser;
+      if (!user) throw new Error("Sign in again before publishing.");
+      const authHeaders = { Authorization: `Bearer ${await user.getIdToken()}` };
+      const mediaResponse = await fetch("/api/media", { headers: authHeaders, cache: "no-store" });
+      const mediaData = await mediaResponse.json().catch(() => ({}));
+      if (!mediaResponse.ok || typeof mediaData.workspaceId !== "string") throw new Error(mediaData.error || "Could not identify your active workspace.");
+      const workspaceId = mediaData.workspaceId;
+      let mediaUrl = item.file ? "" : item.url;
+      if (item.file) {
+        const signatureResponse = await fetch("/api/media/composer-upload", {
+          method: "POST", headers: { ...authHeaders, "Content-Type": "application/json" },
+          body: JSON.stringify({ workspaceId, resourceType: item.kind }),
+        });
+        const signature = await signatureResponse.json().catch(() => ({}));
+        if (!signatureResponse.ok) throw new Error(signature.error || "Cloudinary upload could not be prepared.");
+        const form = new FormData();
+        for (const [key, value] of Object.entries(signature.params || {})) form.append(key, String(value));
+        form.append("file", item.file);
+        const uploadResponse = await fetch(signature.uploadUrl, { method: "POST", body: form });
+        const uploaded = await uploadResponse.json().catch(() => ({}));
+        if (!uploadResponse.ok || typeof uploaded.secure_url !== "string") throw new Error(uploaded.error?.message || "Media upload to Cloudinary failed.");
+        mediaUrl = uploaded.secure_url;
+      }
+      const publishResponse = await fetch("/api/social/instagram/publish", {
+        method: "POST", headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({ workspaceId, caption: activeCaption("Instagram"), mediaUrl, mediaType: item.kind }),
+      });
+      const result = await publishResponse.json().catch(() => ({}));
+      if (!publishResponse.ok) throw new Error(result.error || "Instagram could not publish this post.");
+      setPublishOpen(false);
+      setLocalStatus("Published to Instagram successfully.");
+      toast("Published to Instagram", result.username ? `Your post is live on @${result.username}.` : "Instagram confirmed your post is live.", "success");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Instagram publishing failed.";
+      toast("Publishing failed", message, "error");
+    } finally {
+      setPublishBusy(false);
+    }
+  }
   function schedule(event: FormEvent) { event.preventDefault(); if (!selected.length || !selected.some(platform => activeCaption(platform).trim()) || warnings.length) { toast("Review your post first", "Add a caption and resolve platform warnings before scheduling.", "error"); return; } if (new Date(`${scheduledDate}T${scheduledTime}`) <= new Date()) { toast("Choose a future time", "Scheduled posts need a date and time in the future.", "error"); return; } setScheduleOpen(false); setLocalStatus("Scheduling is not connected yet."); toast("Scheduling is not available yet", "Your post has not been scheduled. Official publishing integrations are required.", "info"); }
   return <div><PageHeading eyebrow="PUBLISHING STUDIO" title="Create a post" description="A little space to make something worth sharing."/><div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1.38fr)_minmax(320px,.8fr)]"><div className="space-y-4"><div className="panel p-5 sm:p-6"><h2 className="text-[15px] font-extrabold">Choose your post type</h2><p className="mt-1 text-[11px] text-muted">Start with the format you want to publish.</p><div className="mt-4 grid grid-cols-3 gap-2">{([{id:"text",label:"Text post",detail:"Text and hashtags",icon:MessageCircle},{id:"image",label:"Image post",detail:"Photos and graphics",icon:FileImage},{id:"video",label:"Video post",detail:"Video and cover",icon:Video}] as const).map(item => <button type="button" key={item.id} onClick={() => { setPostType(item.id); setMedia([]); setVideoCover(""); }} className={`rounded-xl border p-3 text-left ${postType === item.id ? "border-[#73a57d] bg-[var(--soft)]" : "border-border hover:bg-[var(--surface-alt)]"}`}><item.icon size={18} className={postType === item.id ? "text-brand" : "text-muted"}/><b className="mt-2 block text-[11px]">{item.label}</b><span className="mt-1 block text-[9px] text-muted">{item.detail}</span></button>)}</div></div>
     <div className="panel p-5 sm:p-6"><div className="flex items-center justify-between"><h2 className="text-[15px] font-extrabold">Where are we posting?</h2><span className="text-[11px] text-muted">Select destinations</span></div><div className="mt-4 flex flex-wrap gap-2">{platforms.map(platform => <button type="button" key={platform} onClick={() => togglePlatform(platform)} className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-[11px] font-bold transition-colors ${selected.includes(platform) ? "border-[#73a57d] bg-[var(--soft)] text-heading" : "border-border text-muted hover:border-[#aac7ad]"}`}><PlatformIcon platform={platform} size={15} color/>{platform}{selected.includes(platform) && <Check size={12} className="text-[#418455]"/>}</button>)}</div></div>
@@ -101,7 +165,7 @@ export default function ComposerPage() {
   </div><aside className="space-y-4 xl:sticky xl:top-[94px]"><div className="panel overflow-hidden"><div className="border-b border-border p-5"><div className="flex items-center justify-between"><h2 className="text-[14px] font-extrabold">Post preview</h2></div><p className="mt-1 text-[11px] text-muted">Platform-specific framing, caption and media preview.</p><div className="mt-4 flex gap-2 overflow-x-auto pb-1">{(selected.length ? selected : platforms).map(platform => <button type="button" key={platform} onClick={() => setPreview(platform)} className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-2 text-[10px] font-bold ${preview === platform ? "bg-[var(--soft)] text-brand" : "text-muted hover:bg-[var(--surface-alt)]"}`}><PlatformIcon platform={platform} size={13}/>{platform}</button>)}</div></div><SocialPostPreview platform={preview} media={media} caption={activeCaption(preview)} title={title} firstComment={firstComment} /></div><div className="panel p-5"><h2 className="text-[13px] font-extrabold">Platform notes</h2><p className="mt-2 text-[11px] leading-relaxed text-muted">{platformRules[preview].note}</p><div className="mt-3 flex justify-between border-t border-border pt-3 text-[10px] text-muted"><span>Caption length</span><span className={activeCaption(preview).length > platformRules[preview].limit ? "font-bold text-red-500" : "font-bold text-heading"}>{activeCaption(preview).length} / {platformRules[preview].limit.toLocaleString()}</span></div></div><div className="panel p-5"><div className="flex items-center gap-2 text-[12px] font-bold"><ShieldCheck size={17} className="text-brand"/>Your work, your original</div><p className="mt-2 text-[11px] leading-relaxed text-muted">This preview keeps your files untouched in the browser. Live platforms may re-encode content after publishing.</p></div></aside></div>
   <div className="sticky bottom-0 z-20 -mx-[31px] mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-[var(--surface)] px-[31px] py-3 shadow-[0_-5px_18px_rgba(0,0,0,.03)] max-[1100px]:-mx-[23px] max-[1100px]:px-[23px] max-[640px]:-mx-[15px] max-[640px]:px-[15px]"><p className="text-[10px] text-muted">{localStatus || "Changes stay on this page until you leave."}</p><div className="flex flex-wrap gap-2"><button type="button" onClick={saveDraft} className="btn btn-outline btn-sm">Save draft</button><button type="button" className="btn btn-outline btn-sm" onClick={() => setScheduleOpen(true)}><CalendarClock size={14}/> Schedule</button><button type="button" className="btn btn-primary btn-sm" onClick={() => setPublishOpen(true)}><Send size={14}/> Publish now</button></div></div>
   <Modal open={scheduleOpen} onClose={() => setScheduleOpen(false)} title="Schedule your post" description="Choose a future date and time for your post."><form onSubmit={schedule} className="space-y-4"><div className="grid grid-cols-2 gap-3"><div className="field"><label htmlFor="schedule-date">Date</label><input id="schedule-date" type="date" className="input" value={scheduledDate} onChange={e => setScheduledDate(e.target.value)} min={new Date().toISOString().slice(0,10)} required/></div><div className="field"><label htmlFor="schedule-time">Time</label><input id="schedule-time" type="time" className="input" value={scheduledTime} onChange={e => setScheduledTime(e.target.value)} required/></div></div><div className="demo-banner demo-banner-compact">No live scheduling occurs. The date will only be shown in this local preview.</div><div className="flex justify-end gap-2"><button type="button" className="btn btn-outline" onClick={() => setScheduleOpen(false)}>Cancel</button><button type="submit" className="btn btn-primary">Preview schedule</button></div></form></Modal>
-  <ConfirmDialog open={publishOpen} onClose={() => setPublishOpen(false)} title="Publishing requires a connection" description="Official platform OAuth permissions and publishing APIs are not connected. No post can be published from this preview." confirmText="I understand" onConfirm={() => toast("Nothing was published", "Connect official platform integrations in the production phase to enable publishing.", "info")}/>
+  <ConfirmDialog open={publishOpen} onClose={() => { if (!publishBusy) setPublishOpen(false); }} title="Publish to Instagram?" description="PostMax will upload your selected media and publish it to your confirmed Instagram account. For now, publish one JPEG image or MP4 video to Instagram only." confirmText={publishBusy ? "Publishing…" : "Publish now"} onConfirm={publishInstagram}/>
   </div>;
 }
 function HeartIcon() { return <span aria-hidden="true" className="text-[18px] leading-none">♡</span>; }
